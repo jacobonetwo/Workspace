@@ -1,0 +1,306 @@
+<!DOCTYPE html>
+<html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Router Pet</title>
+<style>
+body{margin:0;font:16px system-ui,sans-serif;background:#12151c;color:#e8ecf3}
+main{max-width:520px;margin:0 auto;padding:16px}
+#world{width:100%;display:block;border-radius:18px;cursor:pointer;touch-action:manipulation}
+h1{font-size:26px;margin:14px 0 0;cursor:pointer}h1 small{font-size:14px;color:#8a93a6;font-weight:400}
+#stage{color:#8a93a6;margin:2px 0 12px}
+.bar{background:#1c2130;border-radius:99px;height:12px;overflow:hidden;margin:4px 0 12px}
+.bar i{display:block;height:100%;width:0;border-radius:99px;background:#5ee0a0;transition:width .6s}
+#belly{background:#ffb35c}
+.row{display:flex;justify-content:space-between;font-size:14px;color:#8a93a6}.row b{color:#e8ecf3}
+button{font:inherit;background:#1c2130;color:inherit;border:0;border-radius:12px;padding:12px 16px;width:100%;margin-top:14px;cursor:pointer}
+#chart{display:none;grid-template-columns:repeat(auto-fill,minmax(92px,1fr));gap:8px;margin-top:12px}#chart.open{display:grid}
+#chart div{background:#1c2130;border-radius:12px;padding:6px;text-align:center;font-size:12px;color:#8a93a6}
+#chart canvas{width:100%;display:block}#chart .now{outline:2px solid #5ee0a0}
+#chart .q{font-size:30px;line-height:80px;opacity:.35}
+a{color:#8ab4ff;font-size:14px;display:inline-block;margin-top:16px}
+</style></head><body><main>
+<canvas id="world" width="900" height="780"></canvas>
+<h1 id="name">...</h1>
+<div id="stage">Waking up...</div>
+<div class="row"><span>Growing</span><b id="next"></b></div><div class="bar"><i id="grow"></i></div>
+<div class="row"><span>Belly</span><b id="bellyText"></b></div><div class="bar"><i id="belly"></i></div>
+<div class="row"><span>Age</span><b id="age"></b></div>
+<div class="row"><span>Ads eaten</span><b id="eaten"></b></div>
+<button id="chartBtn">Growth chart</button>
+<div id="chart"></div>
+<a href="/apps.html">&larr; App Store</a>
+</main>
+<script>
+// =====================================================================
+// SETTINGS - change these to change how your pet grows
+// =====================================================================
+var DAYS_TO_GROW = 365;   // well-fed days from ugly goo to fully grown
+var CURVE = 1.6;          // 1 = every stage takes the same time. Higher = quick at first, slower and slower later
+var FULL = 40;            // ads in a day that fill its belly (keep the same as FULL in pet.cgi)
+var CROWN = 10000;        // ads eaten to earn the crown
+var STAGES = [
+  'Sad Goo','Lumpy Goo','Staring Goo','Stinky Blob','Blob With Feet',
+  'Warty Grub','Snaggletooth Grub','Grumpy Grub','Wobbly Grub','Ear-Nub Grub',
+  'Scruffy Gremlin','Grabby Gremlin','Tail-Nub Gremlin','Patchy Gremlin','Not-So-Bad Gremlin',
+  'Fuzzy Critter','Curious Critter','Rosy Critter','Fluffy Critter','Bouncy Critter',
+  'Big-Eyed Cutie','Snuggly Cutie','Marshmallow Cutie','Dreamy Cutie','Star-Marked Cutie',
+  'Tiny-Winged Wonder','Fluttering Wonder','Shimmering Wonder','Radiant Wonder','Legendary Fluffball'];
+
+// =====================================================================
+// GROWTH MATHS
+// t is how grown up it is: 0 = brand new and hideous, 1 = fully grown and adorable.
+// EVERYTHING about its looks is worked out from t, so it changes a tiny bit every single day.
+// =====================================================================
+function clamp(v,a,b){return Math.max(a,Math.min(b,v))}
+function mix(a,b,s){return a+(b-a)*s}                       // s=0 gives a, s=1 gives b, in between blends
+function grownUp(days){return Math.pow(clamp(days/DAYS_TO_GROW,0,1),1/CURVE)}
+function daysFor(stage){return DAYS_TO_GROW*Math.pow(stage/(STAGES.length-1),CURVE)}   // day when a stage starts (0 = first)
+function stageAt(t){return Math.min(STAGES.length-1,Math.floor(t*(STAGES.length-1)+1e-6))}
+// when(t,a,b): a feature that starts appearing at t=a and is finished at t=b, smoothly
+function when(t,a,b){var s=clamp((t-a)/(b-a),0,1);return s*s*(3-2*s)}
+
+// Colours: blend two [r,g,b] lists
+function rgb(a,b,s,alpha){return 'rgba('+[0,1,2].map(function(i){return Math.round(mix(a[i],b[i],s))}).join()+','+(alpha==null?1:alpha)+')'}
+// Every pet is a little different: its birthday picks its grown-up colour and where its warts are
+var COATS=[[255,190,170],[205,185,250],[165,225,205],[165,210,250],[250,185,215],[250,215,150]];
+function rnd(seed,i){var x=Math.sin(seed%9973+i*127.1)*43758.5453;return x-Math.floor(x)}   // same seed = same "random" number
+
+// =====================================================================
+// DRAW THE PET. Its body is about 1 unit in radius, standing on y=0, and we scale it up.
+//   p = {t, seed, time, fat, mood (0 sad..1 happy), asleep, sulking, blink, lookX, lookY, chew, crown}
+// =====================================================================
+function drawPet(c,p){
+  var t=p.t, time=p.time, i;
+  var ugly=1-when(t,0,.62);                                 // 1 at birth, gone by about stage 18
+  var coat=COATS[Math.floor(rnd(p.seed,1)*COATS.length)];
+  var mud=[112,116,62], cute=when(t,.12,.85);
+  var skin=rgb(mud,coat,cute), dark=rgb([62,66,34],coat.map(function(v){return v*.72}),cute), light=rgb([140,140,85],[255,250,242],cute);
+  var ink=rgb([35,32,15],[70,45,60],cute);
+  var breathe=Math.sin(time*(p.asleep?1.2:2.2))*.025;
+  var w=mix(1.12,1,t)*p.fat*(1-breathe), h=mix(.66,.97,when(t,0,.7))*(1+breathe);
+  var lift=when(t,.1,.2)*.1;                                // feet push the body up off the ground
+  var midY=-h-lift;
+  function oval(x,y,rx,ry,rot,fill){c.beginPath();c.ellipse(x,y,Math.max(0,rx),Math.max(0,ry),rot||0,0,7);c.fillStyle=fill;c.fill()}
+  c.lineCap=c.lineJoin='round';
+
+  // the body outline: a circle with wobbles added. The wobbles shrink as it grows up.
+  var lump=.2*ugly;
+  function edge(a,extra){
+    var r=1+(extra||0)+lump*(.5*Math.sin(2*a+p.seed%6)+.4*Math.sin(3*a+time*.7)+.3*Math.sin(5*a+p.seed%5));
+    return [Math.cos(a)*r*w*(1+mix(.2,.07,t)*Math.sin(a)), midY+Math.sin(a)*(Math.sin(a)>0?1:r)*h]}
+  function body(){c.beginPath();
+    for(var k=0;k<=48;k++){var q=edge(k/48*Math.PI*2);k?c.lineTo(q[0],q[1]):c.moveTo(q[0],q[1])}c.closePath()}
+
+  // --- things BEHIND the body ---
+  oval(0,0,1.05*w,.13,0,'rgba(0,0,0,.25)');                                            // shadow
+  var slime=1-when(t,.12,.38);                                                         // slime puddle
+  if(slime>0) oval(.08,.02,1.45*slime*w,.17*slime,0,'rgba(128,150,50,.55)');
+  var glow=when(t,.9,1);
+  if(glow>0){var gr=c.createRadialGradient(0,midY,.5,0,midY,1.6);gr.addColorStop(0,'rgba(255,245,200,'+.5*glow+')');gr.addColorStop(1,'rgba(255,245,200,0)');
+    c.fillStyle=gr;c.fillRect(-2,midY-2,4,4)}
+  var wing=when(t,.85,.95);                                                            // wings
+  if(wing>0) [-1,1].forEach(function(s){c.save();c.translate(s*.8*w,midY-.15);c.scale(s*wing,wing);c.rotate(-.35+Math.sin(time*5)*.14);
+    oval(.42,-.12,.46,.22,-.5,'rgba(255,255,255,.9)');oval(.38,.12,.34,.16,.1,'rgba(235,240,255,.9)');c.restore()});
+  var tail=when(t,.39,.75);                                                            // tail: a nub, then a big fluffy one
+  if(tail>0){var sw=Math.sin(time*3)*.14*(p.sulking?0:1);
+    for(i=0;i<7;i++){var u=i/6;oval((.75+u*.65*tail)*w,-.28-lift-u*u*.75*tail+sw*u,mix(.1,.1+.16*Math.sin(u*2.1+.3),tail),mix(.1,.1+.16*Math.sin(u*2.1+.3),tail),0,i==6&&tail>.6?light:dark)}}
+  var ear=when(t,.29,.8);                                                              // ears: one lags behind the other
+  if(ear>0) [-1,1].forEach(function(s){var size=s<0?ear:ear*mix(.55,1,when(t,.45,.75));c.save();c.translate(s*.5*w,midY-.72*h);
+    c.rotate(s*(mix(.75,.32,ear)+(p.sulking?.7:0)+Math.sin(time*1.7+s)*.03));
+    oval(0,-.36*size,.25*mix(.6,1,size),.52*size,0,skin);oval(0,-.34*size,.13*size,.36*size,0,rgb([120,90,60],[255,175,185],cute));c.restore()});
+  var feet=when(t,.1,.2);                                                              // feet
+  if(feet>0) [-1,1].forEach(function(s){oval(s*.42*w,-.09*feet,.27*feet,.15*feet,0,dark);
+    if(ugly>.35) for(var k=-1;k<2;k++) oval(s*.42*w+k*.14+s*.06,-.04,.05,.04,0,'#b9ae6c')});   // gnarly toenails
+
+  // --- the BODY ---
+  var fur=when(t,.46,.68);                                                             // fluff around the edge
+  if(fur>0){c.fillStyle=skin;for(i=0;i<34;i++){var a=i/34*Math.PI*2,q0=edge(a-.11),q1=edge(a+.11),tip=edge(a+.09,.1*fur+.03*fur*Math.sin(time*2+i));
+    c.beginPath();c.moveTo(q0[0],q0[1]);c.quadraticCurveTo(tip[0],tip[1],tip[0],tip[1]);c.lineTo(q1[0],q1[1]);c.fill()}}
+  var shade=c.createRadialGradient(-.3*w,midY-.45*h,.1,0,midY,1.35);shade.addColorStop(0,light);shade.addColorStop(.45,skin);shade.addColorStop(1,dark);
+  body();c.fillStyle=shade;c.fill();
+  c.save();body();c.clip();
+  var belly=when(t,.5,.7);if(belly>0){c.globalAlpha=belly*.8;oval(0,midY+.62*h,.6*w,.5*h,0,light);c.globalAlpha=1}
+  for(i=0;i<6;i++){                                                                    // dirty patches, each washes off at its own time
+    var pa=1-when(t,.2+i*.05,.32+i*.05);if(pa>0){c.globalAlpha=pa*.5;oval((rnd(p.seed,i+20)*1.6-.8)*w,midY+(rnd(p.seed,i+30)*1.5-.6)*h,.22,.15,i,dark);c.globalAlpha=1}}
+  c.restore();
+  for(i=0;i<11;i++){                                                                   // warts: they disappear one by one
+    var wr=(.045+.05*rnd(p.seed,i+40))*(1-when(t,.1+i*.04,.18+i*.04));
+    if(wr>.004){var wa=rnd(p.seed,i+50)*6.28,wd=.6+.3*rnd(p.seed,i+60),wx=Math.cos(wa)*wd*w,wy=midY+Math.sin(wa)*wd*h;
+      oval(wx,wy,wr*1.25,wr*1.25,0,dark);oval(wx-wr*.2,wy-wr*.3,wr*.8,wr*.75,0,'#a98f58');
+      if(i%3==0){c.strokeStyle=ink;c.lineWidth=.014;c.beginPath();c.moveTo(wx,wy-wr);c.quadraticCurveTo(wx+.05,wy-wr-.07,wx+.02,wy-wr-.14);c.stroke()}}}  // hairy ones!
+  if(slime>0) for(i=0;i<4;i++){                                                        // slime dripping down
+    var dr=(time*.12+i*.27)%1,dx=(-.66+i*.42)*w;c.globalAlpha=slime*(1-dr);oval(dx,midY-.1+dr*h*.95,.04,.075,0,'#a9c04a');c.globalAlpha=1}
+  var ruff=when(t,.69,.76);                                                            // fluffy white scarf of fur
+  if(ruff>0) for(i=-4;i<5;i++) oval(i*.15*w,midY+(.56-.011*i*i)*h,.12*ruff,.15*ruff,i*-.12,'#fffaf2');
+  var arms=when(t,.35,.5);                                                             // arms
+  if(arms>0) [-1,1].forEach(function(s){var up=p.sulking?-.5:Math.sin(time*2.2+s)*.08;c.save();c.translate(s*.84*w,midY+.2*h);c.rotate(s*(.5+up)*-1);
+    oval(0,.15*arms,.13*arms,.25*arms,0,dark);oval(0,.14*arms,.11*arms,.22*arms,0,skin);c.restore()});
+
+  // --- HAIR: three greasy strands, then a soft tuft ---
+  var top=midY-h*.97, strands=1-when(t,.35,.5), tuft=when(t,.44,.7);
+  if(strands>0){c.strokeStyle=ink;c.lineWidth=.028*strands;for(i=-1;i<2;i++){c.beginPath();c.moveTo(i*.12,top+.06);
+    c.quadraticCurveTo(i*.2+.1,top-.2,i*.28+.12+Math.sin(time+i)*.03,top-.2-.08*i*i);c.stroke()}}
+  if(tuft>0) for(i=-2;i<3;i++){c.save();c.translate(i*.09,top+.07);c.rotate(i*.35+Math.sin(time*1.5+i)*.05);oval(0,-.15*tuft,.085*tuft,.22*tuft,0,i%2?light:skin);c.restore()}
+
+  var flower=when(t,.73,.79);                                                          // a flower tucked by its ear
+  if(flower>0){c.save();c.translate(.5*w,midY-.74*h);c.scale(flower,flower);for(i=0;i<5;i++) oval(Math.cos(i*1.257)*.1,Math.sin(i*1.257)*.1,.075,.075,0,'#fff');oval(0,0,.06,.06,0,'#ffc93c');c.restore()}
+
+  // --- FACE ---
+  var fy=midY-mix(.12,.02,t)*h;                                                        // face height
+  var lop=1-when(t,.05,.66);                                                           // how lopsided the eyes are
+  var gap=mix(.37,.43,t)*w;
+  var eyes=[{x:-gap,y:fy-.14*lop,r:mix(.23,.32,lop)},{x:gap*mix(1,.88,lop),y:fy+.13*lop,r:mix(.23,.13,lop)}];
+  var third=1-when(t,.14,.27);if(third>0) eyes.push({x:.16,y:fy-.42,r:.11*third});     // the third eye closes up early on
+  var pupil=mix(.3,.9,when(t,.2,.8)), shine=when(t,.35,.65);
+  eyes.forEach(function(e,n){
+    var tall=mix(1,1.14,t);
+    if(p.sulking||p.asleep||p.blink){                                                  // closed
+      c.strokeStyle=ink;c.lineWidth=.045;c.beginPath();
+      if(p.sulking){c.moveTo(e.x-e.r*.8,e.y);c.lineTo(e.x+e.r*.8,e.y)} else c.arc(e.x,e.y-e.r*.2,e.r*.8,.35,Math.PI-.35);
+      c.stroke();return}
+    if(lop>.25) oval(e.x,e.y+e.r*.2,e.r*1.17,e.r*1.17,0,dark);                          // baggy eye sockets
+    oval(e.x,e.y,e.r,e.r*tall,0,rgb([214,203,120],[255,255,255],when(t,.15,.55)));
+    if(lop>.35){c.strokeStyle='rgba(180,50,40,'+lop*.7+')';c.lineWidth=.012;            // bloodshot
+      for(var k=0;k<5;k++){var va=k*1.3+n;c.beginPath();c.moveTo(e.x+Math.cos(va)*e.r*.95,e.y+Math.sin(va)*e.r*.95);c.lineTo(e.x+Math.cos(va+.25)*e.r*.5,e.y+Math.sin(va+.25)*e.r*.5);c.stroke()}}
+    var room=e.r*(1-pupil)*.8, cross=lop*(n==0?.4:-.5);                                // ugly ones don't look the same way
+    var ex=e.x+(p.lookX+cross)*room, ey=e.y+(p.lookY+lop*(n-.5)*.5)*room, pr=e.r*pupil;
+    oval(ex,ey,pr,pr*tall,0,rgb([25,20,10],[62,38,66],cute));
+    if(shine>0){oval(ex,ey+pr*.42,pr*.66,pr*.5,0,rgb([62,38,66],coat.map(function(v){return v*.72}),.55,shine));
+      oval(ex-pr*.32,ey-pr*.42,pr*.34*shine,pr*.36*shine,0,'#fff');oval(ex+pr*.36,ey+pr*.34,pr*.16*shine,pr*.16*shine,0,'#fff')}
+    var lid=mix(0,.42,lop)+(p.mood<.3?.18:0);                                          // droopy eyelids
+    if(lid>.03){c.save();c.beginPath();c.ellipse(e.x,e.y,e.r*1.05,e.r*tall*1.05,0,0,7);c.clip();c.fillStyle=dark;
+      c.fillRect(e.x-e.r*1.1,e.y-e.r*1.3,e.r*2.2,e.r*(.12+lid*1.9));c.restore()}
+  });
+  if(p.sulking||p.mood<.3){c.strokeStyle=ink;c.lineWidth=.05;[-1,1].forEach(function(s){  // worried or cross eyebrows
+    var b=p.sulking?.09:-.08;c.beginPath();c.moveTo(s*(gap+.16),fy-.36-b);c.lineTo(s*(gap-.14),fy-.36+b);c.stroke()})}
+
+  var blush=when(t,.53,.68);                                                           // rosy cheeks
+  if(blush>0) [-1,1].forEach(function(s){oval(s*.68*w,fy+.24,.14,.085,0,'rgba(255,110,130,'+.45*blush+')')});
+
+  var mouthY=fy+mix(.4,.22,when(t,.1,.7)), mw=mix(.42,.11,when(t,.1,.75)), bend=(p.sulking?-.8:mix(-.7,1,p.mood))*mix(.13,.09,t);
+  var nose=when(t,.4,.6);                                                              // snout holes turn into a little nose
+  if(nose<1){c.globalAlpha=1-nose;oval(-.05,mouthY-.17,.025,.04,.3,ink);oval(.07,mouthY-.18,.035,.045,-.3,ink);c.globalAlpha=1}
+  if(nose>0) oval(0,mouthY-.085,.055*nose,.038*nose,0,rgb([110,80,60],[235,110,130],cute));
+  if(p.chew>0){var open=.05+.1*Math.abs(Math.sin(p.chew*14));oval(0,mouthY+.03,mix(mw*.8,.12,t),open,0,'#5a2030');oval(0,mouthY+.03+open*.5,.06,open*.4,0,'#e88')}
+  else{
+    c.strokeStyle=ink;c.lineWidth=mix(.045,.032,t);c.beginPath();
+    var cat=when(t,.45,.6);                                                            // a wobbly line becomes a little "w" smile
+    if(cat>.5&&p.mood>=.3&&!p.sulking){c.moveTo(-mw*1.2,mouthY-.02);c.quadraticCurveTo(-mw*.6,mouthY+.1,0,mouthY);c.quadraticCurveTo(mw*.6,mouthY+.1,mw*1.2,mouthY-.02)}
+    else for(i=0;i<=16;i++){var mx=i/8-1,my=mouthY+bend*(1-mx*mx)+lop*.035*Math.sin(i*1.9);i?c.lineTo(mx*mw,my):c.moveTo(mx*mw,my)}
+    c.stroke()}
+  for(i=0;i<5;i++){                                                                    // crooked yellow teeth fall out one by one
+    var gone=when(t,.22+i*.09,.28+i*.09),tx=[.6,-.75,.1,-.35,-.6][i]*mw;
+    if(gone<1&&!p.chew){c.save();c.translate(tx,mouthY+bend*.6);c.rotate([.3,-.35,.15,-.1,.1][i]);c.scale(1-gone,1-gone);var up=i%2?1:-1,tl=[.13,.16,.1,.09,.07][i]*up;
+      c.beginPath();c.moveTo(-.04,0);c.lineTo(.01,tl);c.lineTo(.045,0);c.closePath();c.fillStyle=rgb([196,180,90],[255,255,255],cute);c.fill();c.restore()}}
+  if(p.mood<.3&&!p.sulking&&!p.asleep&&!p.chew){var dl=(time*.4)%1;oval(mw*.7,mouthY+.05+dl*.2,.025,.04,0,'rgba(170,215,255,'+(1-dl)+')')}   // hungry drool
+
+  var star=when(t,.8,.86);                                                             // star on its forehead
+  if(star>0){c.save();c.translate(0,fy-.43);c.scale(.1*star,.1*star);starShape(c);c.fillStyle='#ffc93c';c.fill();c.restore()}
+  if(p.crown){c.save();c.translate(0,top-.02);c.rotate(-.08);c.beginPath();c.moveTo(-.28,.05);c.lineTo(-.32,-.26);c.lineTo(-.14,-.1);c.lineTo(0,-.33);c.lineTo(.14,-.1);c.lineTo(.32,-.26);c.lineTo(.28,.05);c.closePath();
+    c.fillStyle='#ffd34d';c.fill();c.strokeStyle='#c98f1b';c.lineWidth=.025;c.stroke();oval(0,-.08,.04,.04,0,'#e8476a');c.restore()}
+
+  // --- things IN FRONT: flies when it's stinky, sparkles when it's magical ---
+  var flies=1-when(t,.12,.3);
+  for(i=0;i<3;i++) if(flies>i/3){var fa=time*(1.9+i*.5)+i*2.1,fx=Math.cos(fa)*1.3,ffy=midY-.5+Math.sin(fa*1.7)*.45;
+    oval(fx-.03,ffy-.03,.04,.02,.6,'rgba(220,230,255,.6)');oval(fx+.03,ffy-.03,.04,.02,-.6,'rgba(220,230,255,.6)');oval(fx,ffy,.028,.028,0,'#111')}
+  var sp=when(t,.88,.97);
+  if(sp>0) for(i=0;i<7;i++){var sa=i*.9+time*.2,ss=Math.max(0,Math.sin(time*1.6+i*1.7))*.09*sp;c.save();c.translate(Math.cos(sa)*1.5,midY+Math.sin(sa)*1.15);c.scale(ss,ss);starShape(c);c.fillStyle='#fff6c8';c.fill();c.restore()}
+}
+function starShape(c){c.beginPath();for(var k=0;k<10;k++){var a=k*Math.PI/5-Math.PI/2,r=k%2?.45:1;c.lineTo(Math.cos(a)*r,Math.sin(a)*r)}c.closePath()}
+function petSize(t){return mix(27,92,Math.pow(t,.85))}                                   // how big it is on screen
+
+// =====================================================================
+// THE WORLD: a gloomy bog that slowly turns into a flowery meadow
+// =====================================================================
+var cv=document.getElementById('world'),cx=cv.getContext('2d'),GROUND=205;
+function drawWorld(t,time){
+  var s=when(t,.1,.9),sky=cx.createLinearGradient(0,0,0,GROUND);
+  sky.addColorStop(0,rgb([34,38,42],[96,140,214],s));sky.addColorStop(1,rgb([62,66,56],[252,214,204],s));
+  cx.fillStyle=sky;cx.fillRect(0,0,300,260);
+  cx.fillStyle=rgb([52,56,42],[176,214,160],s);cx.beginPath();cx.ellipse(80,GROUND+8,150,40,0,0,7);cx.ellipse(250,GROUND+10,120,52,0,0,7);cx.fill();
+  cx.fillStyle=rgb([44,46,30],[128,190,120],s);cx.fillRect(0,GROUND-8,300,80);
+  for(var i=0;i<22;i++){                                                               // one more flower every stage or so
+    var x=(i*83+17)%292+4,y=GROUND+8+(i*37)%40,on=when(t,.2+i*.035,.26+i*.035);if(on<=0)continue;
+    cx.strokeStyle='#5c9a58';cx.lineWidth=1.2;cx.beginPath();cx.moveTo(x,y);cx.lineTo(x+Math.sin(time+i),y-8*on);cx.stroke();
+    cx.fillStyle=['#ff9fb5','#fff','#ffd86b','#c6a8ff'][i%4];for(var k=0;k<5;k++){cx.beginPath();cx.arc(x+Math.sin(time+i)+Math.cos(k*1.257)*2.4*on,y-8*on+Math.sin(k*1.257)*2.4*on,1.8*on,0,7);cx.fill()}
+    cx.fillStyle='#f6b93b';cx.beginPath();cx.arc(x+Math.sin(time+i),y-8*on,1.5*on,0,7);cx.fill()}}
+
+// =====================================================================
+// THE PET'S NUMBERS (from the router)
+// =====================================================================
+var url=new URLSearchParams(location.search), PREVIEW=url.get('day');   // pet.html?day=200 shows what day 200 looks like
+var pet=null,t=0,meals=[],chew=0,hop=0,say='',sayUntil=0,awakeUntil=0,lookX=0,lookY=0;
+var $=function(id){return document.getElementById(id)};
+
+function load(query){
+  return fetch('/cgi-bin/pet'+(query||''),{cache:'no-store'}).then(function(r){return r.json()}).then(function(d){
+    if(pet&&d.total>pet.total) for(var i=0;i<Math.min(6,d.total-pet.total);i++)        // new ads got blocked: drop them in as food!
+      meals.push({x:150+Math.random()*60-30,y:-20-i*45,name:d.foods.length?d.foods[Math.floor(Math.random()*d.foods.length)]:'an ad'});
+    if(PREVIEW!=null) d.growth=PREVIEW*100;
+    pet=d;show()
+  }).catch(function(){if(!pet)$('stage').textContent="Can't reach the router right now."})}
+
+// Belly = ads in roughly the last 24 hours: all of today's, plus a share of yesterday's that shrinks as the day goes on
+function belly(){var gone=(pet.hour*60+pet.minute)/1440;return clamp((pet.adsToday+pet.yesterday*(1-gone))/FULL,0,1)}
+
+function plural(n,word){return n.toLocaleString()+' '+word+(n==1?'':'s')}
+function show(){
+  var days=pet.growth/100;t=grownUp(days);
+  var s=stageAt(t),last=STAGES.length-1,b=belly();
+  $('name').innerHTML='';$('name').append(pet.name+' ');var sm=document.createElement('small');sm.textContent='rename';$('name').append(sm);
+  $('stage').textContent='Stage '+(s+1)+' of '+STAGES.length+': '+STAGES[s];
+  if(s<last){var a=daysFor(s),z=daysFor(s+1),left=z-days;$('grow').style.width=clamp((days-a)/(z-a)*100,2,100)+'%';
+    $('next').textContent=left<1?'Next stage in under a day':'Next stage in about '+plural(Math.ceil(left),'day')}
+  else{$('grow').style.width='100%';$('next').textContent='Fully grown!'}
+  $('belly').style.width=b*100+'%';
+  $('bellyText').textContent=pet.paused?'Sulking: the ad blocker is paused':b>.85?'Stuffed':b>.5?'Happy':b>.25?'Peckish':'Starving!';
+  $('age').textContent=plural(Math.floor((pet.now-pet.born)/86400),'day')+' old';
+  $('eaten').textContent=pet.total.toLocaleString()+(pet.total>=CROWN?' (crowned!)':'');
+  if($('chart').classList.contains('open')) chart()}
+
+// ---------- GROWTH CHART: stages it has reached. The rest stay a surprise (add ?peek to the address to cheat) ----------
+function chart(){
+  var now=stageAt(t),box=$('chart');box.innerHTML='';
+  STAGES.forEach(function(name,n){var d=document.createElement('div');
+    if(n<=now||url.has('peek')){var c=document.createElement('canvas');c.width=184;c.height=176;var k=c.getContext('2d'),st=n/(STAGES.length-1);
+      k.translate(92,160);var z=mix(30,55,st);k.scale(z,z);drawPet(k,{t:st,seed:pet.born,time:1,fat:1,mood:.8,lookX:0,lookY:0,chew:0});d.append(c,name)}
+    else d.innerHTML='<div class="q">?</div>'+(n+1);
+    if(n==now) d.className='now';box.append(d)})}
+$('chartBtn').onclick=function(){$('chart').classList.toggle('open');if(pet)chart()};
+$('name').onclick=function(){if(!pet)return;var n=prompt('Name your pet (up to 12 letters or numbers)',pet.name);if(n) load('?name='+encodeURIComponent(n.slice(0,12)))};
+
+// ---------- TAP IT ----------
+var SOUNDS=[['blorp','...glub','hhhgh','*drips*'],['grrk','snort','bleh','hork'],['grumble','hrmph','nyeh','gimme'],['chirp?','mrrp','boop','squeak'],['mew!','purrr','eee!','hehe'],['*sparkle*','prrrrr','la la la','I love ads']];
+cv.onclick=function(){if(!pet)return;hop=1;awakeUntil=performance.now()+20000;
+  var group=SOUNDS[Math.min(5,Math.floor(stageAt(t)/5))];
+  say=pet.paused?'hmph. no ads.':belly()<.25?'hungry...':group[Math.floor(Math.random()*group.length)];sayUntil=performance.now()+1800};
+cv.onpointermove=function(e){var r=cv.getBoundingClientRect();lookX=clamp((e.clientX-r.left-r.width/2)/(r.width/2),-1,1);lookY=clamp((e.clientY-r.top-r.height*.6)/(r.height/2),-1,1)};
+
+// ---------- DRAW 60 TIMES A SECOND ----------
+var last=performance.now();
+function frame(now){
+  requestAnimationFrame(frame);
+  var dt=Math.min(.1,(now-last)/1000),time=now/1000;last=now;
+  if(!pet) return;
+  var hour=new Date().getHours(),asleep=(hour>=22||hour<7)&&now>awakeUntil&&!pet.paused&&!meals.length&&chew<=0;   // bedtime is 10pm to 7am
+  cx.setTransform(3,0,0,3,0,0);drawWorld(t,time);
+  hop=Math.max(0,hop-dt*2);chew=Math.max(0,chew-dt);
+  var size=petSize(t),jump=Math.abs(Math.sin(hop*Math.PI*2))*hop*mix(5,26,t);
+  var fat=clamp(mix(.92,1.2,pet.avg7/120),.92,1.2);                                    // lots of ads this week = chubby
+  cx.save();cx.translate(150,GROUND+12-jump);cx.scale(size,size);
+  drawPet(cx,{t:t,seed:pet.born,time:time,fat:fat,mood:belly(),asleep:asleep,sulking:pet.paused,blink:time%4.3<.13,lookX:lookX,lookY:lookY,chew:chew,crown:pet.total>=CROWN});
+  cx.restore();
+  // ads fall from the sky into its mouth
+  cx.textAlign='center';cx.font='600 8px system-ui,sans-serif';
+  var mouth=GROUND+12-size*1.1;
+  meals=meals.filter(function(m){m.y+=dt*70;m.x+=(150-m.x)*dt;
+    var wide=cx.measureText(m.name).width+12;cx.fillStyle='#fff';cx.fillRect(m.x-wide/2,m.y-8,wide,14);cx.fillStyle='#d33';cx.fillText(m.name,m.x,m.y+2);
+    if(m.y>mouth){chew=1.2;return false}return true});
+  if(asleep){cx.fillStyle='rgba(10,14,40,.45)';cx.fillRect(0,0,300,260);cx.fillStyle='#fff';
+    for(var i=0;i<3;i++){var z=(time*.35+i/3)%1;cx.globalAlpha=1-z;cx.font=(8+z*8)+'px system-ui';cx.fillText('z',150+size*.7+z*18,GROUND-size*1.7-z*26)}cx.globalAlpha=1}
+  if(now<sayUntil){cx.font='600 11px system-ui,sans-serif';var sw=cx.measureText(say).width+18,sy=Math.max(18,GROUND-size*2.55-22);
+    cx.fillStyle='#fff';cx.beginPath();cx.roundRect?cx.roundRect(150-sw/2,sy-13,sw,21,10):cx.rect(150-sw/2,sy-13,sw,21);cx.fill();
+    cx.beginPath();cx.moveTo(145,sy+7);cx.lineTo(155,sy+7);cx.lineTo(150,sy+14);cx.fill();cx.fillStyle='#222';cx.fillText(say,150,sy+2)}
+}
+requestAnimationFrame(frame);
+load();setInterval(load,15000);   // note: setInterval passes nothing, so this is load() with no rename
+</script></body></html>

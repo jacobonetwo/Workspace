@@ -1,0 +1,148 @@
+<!DOCTYPE html>
+<html><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,user-scalable=no">
+<title>Router Pong</title>
+<style>
+html,body{margin:0;height:100%;background:#000;color:#fff;font:16px sans-serif;overflow:hidden;touch-action:none;user-select:none;-webkit-user-select:none}
+#c{display:none;margin:0 auto}
+#lobby{padding:16px;max-width:360px;margin:0 auto;text-align:center}
+input,button{font:inherit;padding:10px;margin:6px;border-radius:6px;border:1px solid #888;background:#222;color:#fff}
+button{background:#2a7;border:0;padding:12px 28px}
+#msg{margin:8px;color:#fc6;min-height:1.2em}
+#board{text-align:left;display:inline-block;margin-top:8px;color:#9cf}
+</style></head><body>
+<div id="lobby">
+<h2>Router Pong</h2>
+<div>Two phones, one router.</div>
+<input id="name" maxlength="12" placeholder="Your name" autocomplete="off"><br>
+<button id="play">Play</button>
+<div id="msg"></div>
+<b>Leaderboard</b><br><div id="board">-</div>
+</div>
+<canvas id="c"></canvas>
+<script>
+var API='/cgi-bin/pong', W=100, H=150, PW=20, PH=3, R=2.2, P1Y=142, P2Y=8, WIN=5, TICK=100;
+var $=function(i){return document.getElementById(i)}, cv=$('c'), cx=cv.getContext('2d');
+var slot=0, me='', opp='', busy=false, fails=0, scale=1;
+var g={phase:0,bx:50,by:75,vx:0,vy:0,p1:50,p2:50,p1r:50,p2r:50,ex:50,ey:75,s1:0,s2:0,serveAt:0,t0:0,oage:99,over:0};
+var mine=50; // my paddle, in world coordinates
+var q=location.search.match(/[?&]n=([A-Za-z0-9_-]+)/);
+$('name').value=(q&&q[1])||localStorage.getItem('pongname')||'';
+
+function msg(t){$('msg').textContent=t}
+function clamp(v,a,b){return v<a?a:v>b?b:v}
+function sget(u,cb){fetch(API+u,{cache:'no-store'}).then(function(r){return r.text()}).then(cb).catch(function(){cb(null)})}
+
+function board(){sget('?a=top',function(t){
+  var el=$('board'); el.textContent='';
+  if(!t||!t.trim()){el.textContent='No games yet';return}
+  t.trim().split('\n').slice(0,5).forEach(function(l,i){var p=l.trim().split('|');
+    var d=document.createElement('div'); d.textContent=(i+1)+'. '+p[0]+'  '+p[1]+'W '+p[2]+'L'; el.appendChild(d)})})}
+board();
+
+$('play').onclick=function(){
+  var n=$('name').value.replace(/[^A-Za-z0-9_-]/g,'').slice(0,12);
+  if(!n){msg('Type a name first');return}
+  localStorage.setItem('pongname',n); msg('Joining...');
+  sget('?a=join&n='+n,function(t){
+    if(!t){msg('Cannot reach the router');return}
+    var p=t.trim().split('|');
+    if(p[0]=='FULL'){msg('Game is full - try again soon');return}
+    if(p[0]!='OK'){msg('Join failed');return}
+    slot=+p[1]; me=p[2]; start()})};
+
+function start(){
+  $('lobby').style.display='none'; cv.style.display='block';
+  g.phase=0; g.s1=g.s2=0; resize(); addEventListener('resize',resize);
+  var mv=function(e){var t=e.touches?e.touches[0]:e, r=cv.getBoundingClientRect();
+    var vx=clamp((t.clientX-r.left)/r.width*W,PW/2,W-PW/2); mine=slot==1?vx:W-vx; e.preventDefault()};
+  cv.addEventListener('touchstart',mv,{passive:false}); cv.addEventListener('touchmove',mv,{passive:false});
+  cv.addEventListener('mousemove',mv);
+  cv.addEventListener('click',function(){
+    if(slot==1&&g.phase==2){g.s1=g.s2=0;serve()} else if(g.over==2){location.reload()}});
+  addEventListener('pagehide',function(){navigator.sendBeacon(API+'?a=leave&s='+slot)});
+  setInterval(net,TICK); last=performance.now(); requestAnimationFrame(loop)}
+
+function resize(){var w=Math.min(innerWidth,innerHeight*W/H); cv.width=w; cv.height=w*H/W; scale=w/W}
+
+function serve(){g.phase=1;g.bx=50;g.by=75;g.vx=g.vy=0;g.serveAt=performance.now()+1200}
+function launch(){var d=Math.random()<.5?1:-1; g.vy=d*55; g.vx=(Math.random()*2-1)*25}
+
+var last=0;
+function loop(now){
+  var dt=Math.min(.05,(now-last)/1000); last=now;
+  if(slot==1) hostStep(dt,now); else guestStep(dt);
+  if(slot==1) g.p1=mine; else g.p2=mine;
+  draw(now); requestAnimationFrame(loop)}
+
+function hostStep(dt,now){
+  g.p2+=(g.p2r-g.p2)*Math.min(1,dt*18)||0;
+  if(g.oage>3){ if(g.phase!=0){g.phase=0;g.s1=g.s2=0} return }
+  if(g.phase==0){ g.s1=g.s2=0; serve() }
+  if(g.phase!=1) return;
+  if(g.vx==0&&g.vy==0){ if(now>=g.serveAt) launch(); else return }
+  g.bx+=g.vx*dt; g.by+=g.vy*dt;
+  if(g.bx<R){g.bx=R;g.vx=-g.vx} if(g.bx>W-R){g.bx=W-R;g.vx=-g.vx}
+  paddle(g.p1,P1Y,1); paddle(g.p2,P2Y,-1);
+  if(g.by>H+R){g.s2++;point()} else if(g.by<-R){g.s1++;point()}}
+
+function paddle(p,y,dir){
+  if(g.vy*dir<=0) return;       // only when moving toward that paddle
+  var face=y-dir*PH/2;
+  if((dir==1&&g.by+R>=face&&g.by-R<=y+PH/2)||(dir==-1&&g.by-R<=face&&g.by+R>=y-PH/2)){
+    if(Math.abs(g.bx-p)<=PW/2+R){
+      g.by=face-dir*R; g.vy=-g.vy*1.05; g.vx+=(g.bx-p)/(PW/2)*25;
+      g.vx=clamp(g.vx,-90,90); g.vy=clamp(g.vy,-140,140)}}}
+
+function point(){
+  if(g.s1>=WIN||g.s2>=WIN){
+    g.phase=2; g.vx=g.vy=0;
+    var w=g.s1>g.s2?me:opp, l=g.s1>g.s2?opp:me;
+    sget('?a=win&w='+w+'&l='+l,function(){board()})}
+  else serve()}
+
+function guestStep(dt){
+  var el=(performance.now()-g.t0)/1000;
+  g.ex=fold(g.bx+g.vx*el,R,W-R); g.ey=g.by+g.vy*el;
+  g.p1+=(g.p1r-g.p1)*Math.min(1,dt*18)||0;
+  if(g.oage>4&&g.over!=2){g.over=2}
+  else if(g.oage<=3&&g.over==2){g.over=0}}
+function fold(x,a,b){var w=b-a; x=(x-a)%(2*w); if(x<0)x+=2*w; return a+(x>w?2*w-x:x)}
+
+function net(){
+  if(busy) return; busy=true;
+  var d= slot==1 ? [g.phase,g.bx,g.by,g.vx,g.vy,g.p1,g.s1,g.s2].map(function(v){return (+v).toFixed(1)}).join(',')
+                 : mine.toFixed(1);
+  sget('?a=put&s='+slot+'&d='+d,function(t){
+    busy=false;
+    if(!t){ if(++fails>15) g.oage=99; return } fails=0;
+    var p=t.trim().split('|'); if(p[0]!='OK') return;
+    g.oage=+p[1]; opp=p[2]||opp;
+    if(g.oage>3) return;
+    var v=(p[3]||'').split(',').map(Number);
+    if(slot==1){ if(v.length==1&&!isNaN(v[0])) g.p2r=clamp(v[0],PW/2,W-PW/2) }
+    else if(v.length==8&&v.every(function(n){return !isNaN(n)})){
+      g.phase=v[0]; g.bx=v[1]; g.by=v[2]; g.vx=v[3]; g.vy=v[4]; g.p1r=v[5]; g.s1=v[6]; g.s2=v[7];
+      g.t0=performance.now(); g.p2=mine; if(!g.p1) g.p1=g.p1r;
+      g.over=g.phase==2?1:0 }})}
+
+function draw(now){
+  var f=slot==1, X=function(x){return (f?x:W-x)*scale}, Y=function(y){return (f?y:H-y)*scale};
+  cx.fillStyle='#000'; cx.fillRect(0,0,cv.width,cv.height);
+  cx.strokeStyle='#444'; cx.setLineDash([6,8]); cx.beginPath(); cx.moveTo(0,cv.height/2); cx.lineTo(cv.width,cv.height/2); cx.stroke(); cx.setLineDash([]);
+  cx.fillStyle='#fff';
+  var myp=f?g.p1:g.p2, opp_=f?g.p2:g.p1;
+  cx.fillRect(X(myp)-PW/2*scale,Y(f?P1Y:P2Y)-PH/2*scale,PW*scale,PH*scale);
+  cx.fillRect(X(opp_)-PW/2*scale,Y(f?P2Y:P1Y)-PH/2*scale,PW*scale,PH*scale);
+  var bx=f?g.bx:g.ex, by=f?g.by:g.ey;
+  if(g.phase!=0||!f){cx.beginPath();cx.arc(X(bx),Y(by),R*scale,0,7);cx.fill()}
+  cx.font=(7*scale)+'px sans-serif'; cx.textAlign='left';
+  cx.fillStyle='#6cf'; cx.fillText(me+' '+(f?g.s1:g.s2),6*scale,(H/2+9)*scale);
+  cx.fillStyle='#fc6'; cx.fillText((opp||'...')+' '+(f?g.s2:g.s1),6*scale,(H/2-4)*scale);
+  var m='';
+  if(slot==1&&g.phase==0) m='Waiting for an opponent...';
+  else if(slot==2&&g.over==2&&g.oage>4) m='Host left - tap to rejoin';
+  else if(g.phase==2){var iw=(g.s1>g.s2)==f; m=(iw?'You win!':'You lose')+(slot==1?' - tap to play again':'')}
+  else if(g.phase==1&&g.vx==0&&g.vy==0) m='Get ready';
+  if(m){cx.fillStyle='#fff';cx.textAlign='center';cx.font=(7*scale)+'px sans-serif';cx.fillText(m,cv.width/2,cv.height*0.42)}}
+</script></body></html>

@@ -1,0 +1,21 @@
+#!/bin/sh /etc/rc.common
+# Unpack the flash-stored blocklist into RAM before dnsmasq starts,
+# turn on query logging, and start the stats counter.
+START=19
+CONF=/tmp/dnsmasq.d/adblock.conf
+
+start() {
+	mkdir -p /tmp/dnsmasq.d
+	printf 'log-queries\nlog-facility=/tmp/dnsmasq.log\n' > /tmp/dnsmasq.d/adblock-log.conf
+	if [ -f /etc/adblock.conf.gz ]; then
+		zcat /etc/adblock.conf.gz > $CONF
+		# never let a bad list take DNS down
+		dnsmasq --test --conf-dir=/tmp/dnsmasq.d 2>&1 | grep -q 'syntax check OK' || rm -f $CONF
+	fi
+	( /usr/bin/adblockd >/dev/null 2>&1 & )
+}
+
+stop() {
+	[ -f /tmp/adblockd.pid ] && kill "$(cat /tmp/adblockd.pid)" 2>/dev/null
+	rm -f /tmp/adblockd.pid $CONF /tmp/dnsmasq.d/adblock-log.conf
+}

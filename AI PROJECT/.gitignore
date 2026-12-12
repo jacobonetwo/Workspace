@@ -1,0 +1,28 @@
+# Secrets: never upload these
+Router Backups/
+*.tar.gz
+*.pem
+*.key
+*_rsa
+*_rsa.pub
+.env
+
+# Made by the build scripts, or downloaded
+01 - Ad Blocker/out/
+01 - Ad Blocker/sources/
+02 - Pong & App Store/router/small/
+03 - Router Pet/router/
+04 - Games & Streaming/Doom/build/
+04 - Games & Streaming/Doom/downloads/
+04 - Games & Streaming/Doom/game-file/
+04 - Games & Streaming/Doom/source/
+04 - Games & Streaming/Doom/to-router/
+04 - Games & Streaming/Doom/tools/
+05 - Evolution Lab/Life Soup/build/
+05 - Evolution Lab/Life Soup/router/index.html
+05 - Evolution Lab/Life Soup/router/lifesoup
+
+# Saved Pong AI memories (data, not code) and documents
+Archive/pong-brain-backup*
+*.docx
+__pycache__/

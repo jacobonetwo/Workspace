@@ -1,0 +1,19 @@
+#!/bin/sh /etc/rc.common
+# Life Soup: starts at boot, after everything important, at the lowest priority. Installed as /etc/init.d/soup
+#   /etc/init.d/soup stop    = save the diary and the best survivors, then stop
+#   /etc/init.d/soup start   = carry on
+START=99
+STOP=10
+
+start() {
+	mkdir -p /tmp/soup
+	# show the folder in memory at /www/soup/live, so the page can read it
+	grep -q " /www/soup/live " /proc/mounts || mount --bind /tmp/soup /www/soup/live
+	pidof lifesoup >/dev/null && return
+	( trap "" HUP; /usr/bin/lifesoup </dev/null >/dev/null 2>&1 & )
+	sleep 1
+	# if the router ever runs short of memory, this is the first thing to go (never the Wi-Fi)
+	echo 1000 > /proc/$(pidof lifesoup)/oom_score_adj
+}
+
+stop() { kill $(pidof lifesoup) 2>/dev/null; sleep 2; }

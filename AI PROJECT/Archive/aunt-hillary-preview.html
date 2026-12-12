@@ -1,0 +1,221 @@
+<!DOCTYPE html>
+<html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Aunt Hillary preview</title>
+<style>
+body{margin:0;font:16px system-ui,sans-serif;background:#12151c;color:#e8ecf3}
+main{max-width:520px;margin:0 auto;padding:16px}
+canvas{width:100%;display:block;border-radius:18px;cursor:pointer;touch-action:manipulation}
+h1{font-size:24px;margin:14px 0 0}#name{color:#a9b2c5;margin:2px 0 12px}
+input{width:100%;accent-color:#e8a45c;height:28px}
+.row{display:flex;gap:8px;margin-top:8px}
+button{flex:1;font:inherit;background:#1c2130;color:inherit;border:0;border-radius:12px;padding:12px 8px;cursor:pointer}
+button.on{background:#e8a45c;color:#2a1a0c}
+small{color:#8a93a6;display:block;margin-top:12px}
+</style></head><body><main>
+<canvas id="c" width="900" height="810"></canvas>
+<h1>Aunt Hillary</h1><div id="name"></div>
+<input id="stage" type="range" min="1" max="100" value="1" aria-label="Stage">
+<div class="row"><button id="play">Watch her grow</button><button id="pause">Pause the ad blocker</button></div>
+<small>Drag the slider to any stage. Tap her to startle the ants.</small>
+</main>
+<script>
+// =====================================================================
+// AUNT HILLARY - an ant colony that slowly turns into somebody.
+// Every ant follows a few simple rules:
+//   1. If you have a spot, walk to it.
+//   2. If you're at your spot, fidget.
+//   3. If you have no spot, wander about on the ground.
+// No ant knows what it's part of. The person only exists when you look at all of them.
+// =====================================================================
+var STAGES=100, SPACING=3.1, ANT=6.2;      // SPACING = gap between ants, ANT = how long an ant is
+var NAMES=['Lost Ants','Messy Clumps','The Lump','Nearly Somebody','Aunt Hillary'];
+var LINES=[['...','(ant noises)','?'],['bl','hh...','who','wh'],['blorp','hung...ry','am... I?','hhhello'],
+  ['I had a hat once.','Which of me said that?','Give us a minute.','We found a boot!'],
+  ["I'm of several minds about that.",'Ads? I had forty for breakfast.','Not lost, kid. Just spread out.','We contain multitudes. Mostly ants.','Tell the Anteater I said hello.']];
+function clamp(v,a,b){return Math.max(a,Math.min(b,v))}
+function mix(a,b,s){return a+(b-a)*s}
+function when(t,a,b){var s=clamp((t-a)/(b-a),0,1);return s*s*(3-2*s)}    // 0 before a, 1 after b, smooth between
+var $=function(id){return document.getElementById(id)}, cv=$('c'), cx=cv.getContext('2d');
+var W=300,H=270,GROUND=232;
+
+// =====================================================================
+// THE BLUEPRINT: a hidden drawing of what she should look like at growth p (0..1).
+// You never see it. The ants look up which spots are filled in, and what colour, and go stand there.
+// =====================================================================
+var bp=document.createElement('canvas');bp.width=W;bp.height=H;var b=bp.getContext('2d',{willReadFrequently:true});
+function oval(x,y,rx,ry,fill,rot){if(rx<=0||ry<=0)return;b.beginPath();b.ellipse(x,y,rx,ry,rot||0,0,7);b.fillStyle=fill;b.fill()}
+function shape(fill,pts){b.beginPath();b.moveTo(pts[0],pts[1]);for(var i=2;i<pts.length;i+=4)b.quadraticCurveTo(pts[i],pts[i+1],pts[i+2],pts[i+3]);b.closePath();b.fillStyle=fill;b.fill()}
+function line(col,w,pts){b.beginPath();b.moveTo(pts[0],pts[1]);for(var i=2;i<pts.length;i+=2)b.lineTo(pts[i],pts[i+1]);b.strokeStyle=col;b.lineWidth=w;b.lineCap=b.lineJoin='round';b.stroke()}
+function blueprint(p){
+  b.setTransform(1,0,0,1,0,0);b.clearRect(0,0,W,H);b.translate(W/2,GROUND);
+  if(p<.2) return;                                              // no shape at all yet, just lost ants
+  var apart=1-when(p,.2,.43), size=when(p,.18,.46), up=when(p,.5,.7), lop=1-when(p,.48,.82);
+  var raw='#5a3020', skin='#b5622f', coat='#41685c', dark='#2d4a42';
+  var bodyH=mix(58,112,up), lift=12*up;                         // how tall the body is, and how far it's off the ground
+  // clumps of ants that drift together into one lump
+  [[-58,-14,20],[46,-12,22],[-16,-28,25],[16,-34,24],[72,-30,13],[-40,-46,12]].forEach(function(c){
+    var k=mix(.42,1,apart);oval(c[0]*k,c[1]*mix(1,.95,apart),c[2]*size*(1-up*.6),c[2]*.95*size*(1-up*.6),raw)});
+  var lump=when(p,.38,.48), gear=when(p,.66,.72);
+  // legs and boots (she finds the left one first)
+  if(up>.3){line(raw,11*up,[-17,-20,-18,-5]);line(raw,11*up,[17,-20,18,-5])}
+  var boot1=when(p,.68,.7),boot2=when(p,.73,.75);
+  if(boot1){oval(-20,-7,11*boot1,8*boot1,'#3a2018');oval(-27,-4,12*boot1,5*boot1,'#3a2018')}
+  if(boot2){oval(21,-7,11*boot2,8*boot2,'#7a3226');oval(28,-4,12*boot2,5*boot2,'#7a3226')}
+  var HEAD=mix(1,1.3,up);                                       // big head, so there's room for a readable face
+  // wild grey hair, behind the body
+  var headY=mix(-40,-bodyH-lift-12,up), headX=mix(0,-4,up), hair=when(p,.75,.82);
+  if(hair){[[-38,6,15],[-43,24,14],[-36,40,11],[38,8,15],[42,25,13],[35,40,10]].forEach(function(c){oval(headX+c[0]*hair,headY+c[1],c[2]*hair,c[2]*1.1*hair,'#d8d2c4')})}
+  // body, then the coat over it
+  if(lump){var wide=mix(47,44,up),top=mix(38,23,up);
+    shape(gear>.5?coat:raw,[-top,-bodyH-lift+8, -wide*mix(1.25,.95,up),-bodyH*.45, -wide,-lift-2, -wide*.5,-lift+mix(2,5,up), 0,-lift+1, wide*.5,-lift+6, wide,-lift-3, wide*mix(1.2,.9,up),-bodyH*.5, top,-bodyH-lift+8, 0,-bodyH-lift-8*lump, -top,-bodyH-lift+8])}
+  if(gear>.5){
+    for(var i=-3;i<4;i++) oval(i*12.5,-lift+1,7,6+(i*i)%3*2,coat);                          // ragged hem
+    line(dark,3.5,[2,-bodyH-2,4,-60,-1,-16]);                                               // coat opening
+    var pa=when(p,.77,.79),pb=when(p,.81,.83);                                              // patches
+    if(pa){b.save();b.translate(-23,-44);b.rotate(-.2);b.fillStyle='#e0a040';b.fillRect(-8*pa,-8*pa,17*pa,16*pa);b.restore()}
+    if(pb){b.save();b.translate(22,-32);b.rotate(.25);b.fillStyle='#8f5f9e';b.fillRect(-8*pb,-7*pb,16*pb,15*pb);b.restore()}
+    var btn=when(p,.83,.85);if(btn){oval(11,-72,3.4,3.4,'#f0d070');oval(11,-54,3.4,3.4,'#f0d070')}
+  }
+  // arms
+  var arm=when(p,.6,.74), stick=when(p,.9,.94);
+  if(arm){var ac=gear>.5?dark:raw, hy=mix(-42,-66,stick);
+    line(ac,12*arm,[-25,-bodyH+6,-43,-68,-40,-46]);oval(-39,-40,7*arm,7*arm,skin);
+    if(stick){line('#6b4020',5,[64,-4,58,mix(-60,-146,stick)]);
+      if(stick>.6){oval(64,-151,18,16,'#c9453a');shape('#a5352c',[58,-164, 50,-176, 56,-180, 62,-172, 70,-182, 74,-172, 68,-164, 62,-162, 58,-164]);oval(58,-154,3,3,'#f6e3c0');oval(70,-156,3,3,'#f6e3c0');oval(64,-143,3,3,'#f6e3c0')}}
+    line(ac,12*arm,[25,-bodyH+6,45,-74,mix(40,55,stick),hy]);oval(mix(40,59,stick),hy-2,7*arm,7*arm,skin)}
+  // head (everything from here to the scarf is drawn 30% bigger, growing up from the neck)
+  b.save();b.translate(headX,headY+30);b.scale(HEAD,HEAD);b.translate(-headX,-headY-30);
+  if(up>0) oval(headX,headY+2,mix(26,33,up),mix(22,31,up),skin);
+  if(hair>.5){oval(headX-27,headY-4,8,14,'#d8d2c4');oval(headX+27,headY-4,8,13,'#d8d2c4')}
+  // face: lopsided at first, then it settles down
+  var face=when(p,.42,.48);
+  if(face){var fy=headY+mix(2,4,up), ink='#140a06';
+    var L={x:headX-13-lop*8,y:fy-lop*8,r:mix(10.5,12,lop)},R={x:headX+13+lop*3,y:fy+lop*7,r:mix(10.5,7,lop)};
+    [L,R].forEach(function(e,n){oval(e.x,e.y,e.r*face,e.r*face,'#ffffff');oval(e.x+(lop>.3?(n?-2:2):2.2),e.y+1.5,e.r*.5,e.r*.55,ink);
+      if(lop<.5){b.fillStyle='#8f4a24';b.fillRect(e.x-e.r-1,e.y-e.r-1,e.r*2+2,e.r*mix(.78,.2,lop))}});   // heavy, unimpressed eyelids
+    if(lop<.45){line(ink,3.4,[L.x-9,L.y-10,L.x+7,L.y-12]);line(ink,3.4,[R.x-7,R.y-14,R.x+9,R.y-18])}     // one eyebrow up
+    var my=fy+17;if(lop>.5) line(ink,4,[headX-12,my+3,headX-3,my-2,headX+5,my+4,headX+12,my]);
+    else line(ink,3.4,[headX-13,my-1,headX-3,my+2.5,headX+8,my+1,headX+16,my-6]);                        // the smirk
+    if(p>.87) oval(headX+7,my+3,3,3.4,'#ffcf3a');                                                        // gold tooth
+    if(lop<.4) oval(headX+1,fy+8,4.5,3.6,'#8f4a24')}
+  b.restore();
+  // scarf
+  var scarf=when(p,.79,.82);
+  if(scarf){line('#d2473a',11*scarf,[headX-24,headY+32,headX,headY+38,headX+24,headY+31]);if(scarf>.7)line('#b23a30',10,[headX-14,headY+38,headX-21,headY+60])}
+  b.save();b.translate(headX,headY+30);b.scale(HEAD,HEAD);b.translate(-headX,-headY-30);
+  // hat: floppy, patched, with a feather. Two antennae of ants poke out of the top.
+  var hat=when(p,.61,.67);
+  if(up>.2){line('#3a1c10',3.2,[headX-11,headY-28,headX-19,headY-50*mix(1,1.42,hat),headX-30,headY-57*mix(1,1.42,hat)]);line('#3a1c10',3.2,[headX+11,headY-28,headX+17,headY-50*mix(1,1.42,hat),headX+29,headY-54*mix(1,1.42,hat)])}
+  if(hat){var hy2=headY-19;b.save();b.translate(headX,hy2);b.scale(hat,hat);b.rotate(-.07);
+    shape('#43385a',[-29,0, -32,-38, -8,-41, 18,-46, 28,0]);
+    shape('#352b49',[-56,4, -46,-12, 0,-9, 46,-12, 57,-1, 48,10, 34,3, 0,-1, -34,6, -50,14, -56,4]);
+    line('#e08a3c',5.5,[-28,-10,0,-13,28,-11]);
+    if(p>.84){b.fillStyle='#4f9a8c';b.fillRect(-14,-33,12,12)}
+    var fe=when(p,.85,.88);if(fe)shape('#3fb39a',[22,-12, 30,-40*fe, 48,-56*fe, 52,-30*fe, 26,-9]);
+    b.restore()}
+  b.restore();
+}
+
+// =====================================================================
+// ANT PICTURES: draw one small ant per colour, then reuse it (far quicker than redrawing legs every time)
+// =====================================================================
+var pics={};
+function picture(r,g,bl,step){
+  r=r>>4<<4;g=g>>4<<4;bl=bl>>4<<4;var key=r+','+g+','+bl+','+step;if(pics[key])return pics[key];
+  var c=document.createElement('canvas');c.width=c.height=28;var k=c.getContext('2d');k.translate(14,14);
+  var body='rgb('+r+','+g+','+bl+')',dk='rgb('+[r,g,bl].map(function(v){return Math.round(v*.55)})+')';
+  k.strokeStyle=dk;k.lineWidth=1.3;k.lineCap='round';
+  for(var i=-1;i<2;i++)[-1,1].forEach(function(s){var sw=(i*s>0)==step?1.8:-1.8;k.beginPath();k.moveTo(i*2,0);k.lineTo(i*4+sw,s*7.5);k.stroke()});
+  k.beginPath();k.moveTo(8,-1);k.lineTo(13,-4);k.moveTo(8,1);k.lineTo(13,4);k.stroke();
+  k.fillStyle=body;[[-6.5,5.6,4.4],[1,3.6,3],[7,3.6,3.3]].forEach(function(o){k.beginPath();k.ellipse(o[0],0,o[1],o[2],0,0,7);k.fill()});
+  return pics[key]=c}
+
+// =====================================================================
+// THE COLONY
+// =====================================================================
+var ants=[], spots=[], p=0, stage=1, paused=false, startled=0, time=0, say='', sayUntil=0, fallen=0;
+(function(){for(var y=2;y<H;y+=SPACING*.87)for(var x=2+(Math.round(y/SPACING)%2)*SPACING/2;x<W;x+=SPACING)      // every possible spot
+  spots.push({x:x+(Math.random()-.5)*1.3,y:y+(Math.random()-.5)*1.3,ant:null});
+  for(y=2;y<H;y+=1.9)for(x=2;x<W;x+=1.9) spots.push({x:x+(Math.random()-.5)*.5,y:y+(Math.random()-.5)*.5,ant:null,fine:true})})();   // extra close-together spots, only used for her face
+function groundSpot(){return {x:20+Math.random()*(W-40),y:GROUND-4+Math.random()*32}}
+function newAnt(){var left=Math.random()<.5;return {x:left?-10-Math.random()*40:W+10+Math.random()*40,y:GROUND+Math.random()*25,angle:0,seed:Math.random()*100,spot:null,goal:null,rgb:[70,36,22],leaving:false}}
+
+// Is this colour part of her face? (whites of the eyes, black ink, eyelids, gold tooth) Those get tiny ants, packed close.
+function isFace(c){return c[0]>235&&c[1]>235&&c[2]>225||c[0]<42&&c[1]<30&&c[2]<28||Math.abs(c[0]-143)<8&&Math.abs(c[1]-74)<8&&Math.abs(c[2]-36)<8||c[0]>245&&Math.abs(c[1]-207)<12&&c[2]<75}
+function setStage(n){
+  stage=n;p=(n-1)/(STAGES-1);blueprint(p);
+  var px=b.getImageData(0,0,W,H).data, empty=[], free=[];
+  spots.forEach(function(s){
+    var i=((s.y|0)*W+(s.x|0))*4;var c=[px[i],px[i+1],px[i+2]],detail=isFace(c);
+    s.used=px[i+3]>120&&(!!s.fine==detail);s.rgb=c;
+    if(s.used&&!s.ant) empty.push(s);
+    if(!s.used&&s.ant){free.push(s.ant);s.ant.spot=null;s.ant=null}});
+  ants.forEach(function(a){if(!a.spot&&free.indexOf(a)<0)free.push(a)});
+  var wander=Math.round(p<.2?mix(4,90,p/.2):mix(90,16,when(p,.2,.5)));        // ants with no spot, just wandering
+  empty.sort(function(){return Math.random()-.5});
+  empty.forEach(function(s){var a=free.pop();if(!a){a=newAnt();ants.push(a)}a.leaving=false;a.spot=s;s.ant=a;a.goal=null});
+  free.forEach(function(a,i){a.leaving=i>=wander;a.goal=null});
+  for(var i=free.length;i<wander;i++) ants.push(newAnt());
+  $('stage').value=n;var f=Math.min(4,Math.floor((n-1)/20));
+  $('name').textContent='Stage '+n+' of 100: '+NAMES[f]+' · '+ants.filter(function(a){return !a.leaving}).length.toLocaleString()+' ants'}
+
+function moveAnts(dt){
+  // In the messy stage the colony keeps nearly making a shape, then losing it
+  var losing=p>=.2&&p<.42&&(time%9)>6;
+  fallen=clamp(fallen+(paused?dt*.12:-dt*.5),0,.85);                          // ad blocker paused: she slowly falls apart
+  startled=Math.max(0,startled-dt);
+  var mouthY=GROUND-mix(35,145,when(p,.5,.7)),blink=time%4.7<.16, talking=time*1000<sayUntil;
+  for(var i=ants.length-1;i>=0;i--){var a=ants[i],tx,ty,quick=150,s=a.spot;
+    var lost=s&&(startled>0&&a.seed%1<.93||losing&&a.seed%1<.7||a.seed/100<fallen);
+    if(s&&!lost){a.goal=null;                                                 // rule 1: go to your spot (she sways and breathes a little)
+      var hi=GROUND-s.y;tx=s.x+Math.sin(time*1.1)*hi*.018*when(p,.4,.6);ty=s.y+Math.sin(time*2)*hi*.008;
+      a.rgb=s.rgb;
+      if(s.rgb[0]>240&&s.rgb[1]>240){if(blink)a.rgb=[143,74,36]}              // the ants making the whites of her eyes
+      if(talking&&s.fine&&s.rgb[0]<40&&s.y>mouthY) ty+=Math.abs(Math.sin(time*13))*1.6}
+    else{                                                                     // rule 3: no spot, so wander
+      if(a.leaving){tx=a.x<W/2?-30:W+30;ty=GROUND+10}
+      else{if(!a.goal||Math.hypot(a.goal.x-a.x,a.goal.y-a.y)<3){a.goal=groundSpot();if(lost)a.goal.x=clamp(s.x+(Math.random()-.5)*190,8,W-8)}tx=a.goal.x;ty=a.goal.y}
+      quick=lost?130:a.leaving?110:26+a.seed%14}
+    var dx=tx-a.x,dy=ty-a.y,d=Math.hypot(dx,dy);
+    if(d>2.2){var v=Math.min(d*5,quick*(.7+a.seed%1*.6)+(s&&!lost?d*.7:0)),want=Math.atan2(dy,dx)+Math.sin(time*9+a.seed)*.35;
+      a.x+=Math.cos(want)*v*dt;a.y+=Math.sin(want)*v*dt;a.angle=want;a.walking=true}
+    else{a.x+=dx*.3;a.y+=dy*.3;a.walking=false;                               // rule 2: at your spot, so fidget
+      if(Math.random()<dt*.5)a.turn=(Math.random()-.5)*2.4;a.angle+=(a.turn||0)*dt}
+    if(a.leaving&&(a.x<-20||a.x>W+20)) ants.splice(i,1)}}
+
+// =====================================================================
+// DRAWING
+// =====================================================================
+function drawWorld(){
+  cx.setTransform(3,0,0,3,0,0);
+  var sky=cx.createLinearGradient(0,0,0,GROUND);sky.addColorStop(0,'#e8a877');sky.addColorStop(1,'#fbe6bd');cx.fillStyle=sky;cx.fillRect(0,0,W,H);
+  cx.fillStyle='#fff3d0';cx.beginPath();cx.arc(234,66,24,0,7);cx.fill();
+  cx.fillStyle='#e3bb88';cx.beginPath();cx.ellipse(60,GROUND+6,150,46,0,0,7);cx.fill();cx.beginPath();cx.ellipse(260,GROUND+6,130,34,0,0,7);cx.fill();
+  cx.fillStyle='#c99a66';cx.fillRect(0,GROUND-8,W,60);
+  cx.fillStyle='#b5854f';cx.beginPath();cx.moveTo(228,GROUND+4);cx.quadraticCurveTo(252,GROUND-30,276,GROUND+4);cx.fill();   // the nest
+  cx.fillStyle='#4a2c18';cx.beginPath();cx.ellipse(252,GROUND-13,6,3,0,0,7);cx.fill()}
+function frame(now){
+  requestAnimationFrame(frame);
+  var dt=Math.min(.05,now/1000-time);time=now/1000;
+  if(growing){growAt+=dt*4;var n=Math.min(STAGES,Math.floor(growAt));if(n!=stage)setStage(n);if(n>=STAGES)stopGrowing()}
+  moveAnts(dt);drawWorld();
+  var big=3*ANT/24,flip=Math.floor(time*9);
+  for(var i=0;i<ants.length;i++){var a=ants[i],fine=a.spot&&a.spot.fine,k=fine?big*.62:big,v=(a.seed*7%1-.5)*(fine?8:34),c=Math.cos(a.angle)*k,s=Math.sin(a.angle)*k;  // v = each ant's own shade
+    cx.setTransform(c,s,-s,c,a.x*3,a.y*3);
+    cx.drawImage(picture(clamp(a.rgb[0]+v,0,255),clamp(a.rgb[1]+v,0,255),clamp(a.rgb[2]+v,0,255),a.walking&&(flip+i)%2),-14,-14)}
+  cx.setTransform(3,0,0,3,0,0);
+  if(now<sayUntil){cx.font='600 10px system-ui,sans-serif';cx.textAlign='center';var w=cx.measureText(say).width+18,y=mix(150,18,when(p,.4,.7)),x=clamp(W/2,w/2+4,W-w/2-4);
+    cx.fillStyle='#fff';cx.beginPath();cx.roundRect?cx.roundRect(x-w/2,y-12,w,20,9):cx.rect(x-w/2,y-12,w,20);cx.fill();cx.fillStyle='#2a1a10';cx.fillText(say,x,y+1.5)}
+}
+
+// ---------- CONTROLS ----------
+var growing=false,growAt=1;
+function stopGrowing(){growing=false;$('play').textContent='Watch her grow';$('play').className=''}
+function speak(){var l=LINES[Math.min(4,Math.floor((stage-1)/20))];say=paused?'we are... coming... apart...':l[Math.floor(Math.random()*l.length)];sayUntil=performance.now()+2600}
+$('stage').oninput=function(){stopGrowing();setStage(+this.value)};
+$('play').onclick=function(){if(growing)return stopGrowing();growing=true;growAt=stage>=STAGES?1:stage;if(growAt==1)setStage(1);this.textContent='Stop';this.className='on'};
+$('pause').onclick=function(){paused=!paused;this.textContent=paused?'Turn the ad blocker back on':'Pause the ad blocker';this.className=paused?'on':''};
+cv.onclick=function(){startled=.9;speak()};
+setStage(+(new URLSearchParams(location.search).get('stage')||100));       // start by showing the finished Aunt Hillary
+requestAnimationFrame(frame);
+</script></body></html>

@@ -1,0 +1,24 @@
+#!/bin/sh /etc/rc.common
+# AI Pong trainer: starts at boot (last, after everything important),
+# at the lowest CPU priority. Installed as /etc/init.d/pongai.
+#   /etc/init.d/pongai stop    = save the brain to flash, then stop
+#   /etc/init.d/pongai start   = carry on training from the last save
+START=99
+STOP=10
+D=/tmp/pongai
+
+start() {
+	mkdir -p $D /www/pong/ai
+	# show the RAM folder at /www/pong/ai so the watch page can download brain.txt and stats.json
+	grep -q " /www/pong/ai " /proc/mounts || mount --bind $D /www/pong/ai
+	( nice -n 19 /usr/bin/pongai >/dev/null 2>&1 & echo $! > $D/pid )
+}
+
+stop() {
+	[ -f $D/pid ] || return
+	# ask the trainer to save to flash, and give it up to 8 seconds to finish
+	touch $D/save-now
+	for i in 1 2 3 4 5 6 7 8; do [ -f $D/save-now ] || break; sleep 1; done
+	kill "$(cat $D/pid)" 2>/dev/null
+	rm -f $D/pid
+}

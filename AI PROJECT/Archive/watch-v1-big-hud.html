@@ -1,0 +1,200 @@
+<!DOCTYPE html>
+<!--
+  WATCH THE AIs - plays Pong with the brain the router is training.
+  The router (pongai.lua) does all the learning. This page just downloads its latest
+  brain every few minutes and lets the two AIs play at normal speed, with NO random
+  moves, so you see exactly what they've learned so far.
+-->
+<html><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Watch the AIs learn</title>
+<style>
+html,body{margin:0;height:100%;background:#000;color:#fff;font:14px sans-serif;overflow:hidden}
+canvas{display:block;margin:0 auto}
+#hud{position:fixed;top:8px;left:8px;line-height:1.5;background:rgba(0,0,0,.65);padding:8px 10px;border-radius:8px;max-width:260px}
+#hud a{color:#9cf}
+#hud small{color:#999}
+#hud button{font:inherit;margin-top:6px;padding:5px 10px;border:0;border-radius:5px;background:#2a7;color:#fff;cursor:pointer}
+#info{display:none;position:fixed;left:50%;bottom:0;transform:translateX(-50%);width:100%;max-width:640px;max-height:70vh;overflow:auto;
+  background:#111;border:1px solid #333;border-radius:12px 12px 0 0;padding:14px 18px;box-sizing:border-box;line-height:1.5}
+#info.open{display:block}
+#info h3{margin:14px 0 4px;color:#fc6}
+#info table{border-collapse:collapse;margin:4px 0}#info td{padding:3px 10px 3px 0;border-bottom:1px solid #2a2a2a}
+#info code{background:#222;padding:2px 5px;border-radius:4px;color:#9cf}
+#info .x{float:right;background:#333}
+</style></head><body>
+<canvas id="c"></canvas>
+<div id="hud"><div id="train">Loading the router's brain...</div><hr style="border-color:#333"><div id="live"></div>
+<small>Updates from the router every 5 minutes.</small><br>
+<button onclick="document.getElementById('info').classList.toggle('open')">How do they learn?</button><br>
+<a href="index.html">&larr; Back to Pong</a></div>
+
+<!-- HOW IT WORKS: slides up from the bottom when you press the button -->
+<div id="info">
+<button class="x" onclick="this.parentNode.classList.remove('open')">Close</button>
+<h2 style="margin:0">How the AIs learn</h2>
+Nobody taught them Pong. They started out moving at random. All they get is <b>rewards</b>,
+and a memory to keep track of which moves earned them.
+
+<h3>Their reward system</h3>
+<table>
+<tr><td>Hit the ball</td><td><b style="color:#7f7">+1</b></td></tr>
+<tr><td>Win the point (the other one misses)</td><td><b style="color:#7f7">+100</b></td></tr>
+<tr><td>Miss the ball</td><td><b style="color:#f66">&minus;1</b></td></tr>
+</table>
+Winning is worth far more than hitting. If hits were worth more, they'd learn to keep friendly
+rallies going forever instead of trying to win. With +100 for a point, they learn to <b>attack</b>:
+aim the ball where the other one will struggle to reach it.
+
+<h3>Q-learning: their memory</h3>
+Each AI has a <b>memory table</b>. Every row is a <b>situation</b> and holds a score for each of its 3 moves:
+<b>left</b>, <b>stay</b>, <b>right</b>. The score means "how many rewards I expect to get if I do this here".
+<br><br>
+A situation is a rough description of the game, made from 6 senses:
+<table>
+<tr><td>1</td><td>Is the ball to my left or right, and how far? (9 steps)</td></tr>
+<tr><td>2</td><td>How far away is the ball, up/down? (6 steps)</td></tr>
+<tr><td>3</td><td>Is it coming toward me? (yes/no)</td></tr>
+<tr><td>4</td><td>Is it drifting left, right or straight?</td></tr>
+<tr><td>5</td><td>Is the ball near a side wall? (about to bounce)</td></tr>
+<tr><td>6</td><td>Where is my opponent? (left, middle or right)</td></tr>
+</table>
+That makes up to 2,916 situations. Rough on purpose: if they were exact, the AI would never see
+the same situation twice and could never learn from experience.
+
+<h3>Every 1/30 of a second, each AI:</h3>
+<b>1. Looks</b> at the game and works out which situation it's in.<br>
+<b>2. Learns</b> from its last move. It updates that move's score with this rule:<br>
+<code>new score = old score + 0.1 &times; (reward + 0.97 &times; best score from here &minus; old score)</code><br>
+<small>In words: "that move turned out to be worth the reward it got, plus the best it can still get from
+where it ended up. My old guess was off by this much, so fix 10% of the mistake."
+0.1 is the <b>learning rate</b> (small = one lucky moment can't fool it).
+0.97 is how much it cares about the <b>future</b> (close to 1 = it plans ahead).</small><br>
+<b>3. Chooses</b> the move with the highest score.
+
+<h3>Exploring</h3>
+While training, they sometimes pick a <b>random</b> move on purpose. That's how they discover new tricks.
+They start 100% random and slowly drop to 2%.<br>
+<small>On this page they never explore and never learn. You're seeing only their best moves. All the learning
+happens on the router, which sends a fresh copy of their memory here every 5 minutes.</small>
+
+<h3>Why it works</h3>
+A +100 reward at the end of a point leaks backwards through that 0.97 "future" part, one move at a time.
+The move just before the winning shot gets a high score. Then the move before that, which led to
+the good position, gets a slightly lower one, and so on. Over hundreds of thousands of points, the
+whole chain of good moves rises to the top of their memory.
+</div>
+<script>
+// ---------- SETTINGS: must match pongai.lua exactly, or the brain won't fit the game ----------
+var W=100,H=150,PW=20,PH=3,R=2.2,P1Y=142,P2Y=8,SPEED=60,TOP_SPEED=400,CLIMB=0.08,DT=1/60,THINK=2;
+
+// ---------- GAME (same physics as pong-ai.html and pongai.lua) ----------
+var g={bx:50,by:75,vx:0,vy:0,p1:50,p2:50,wait:0,ps:SPEED};
+function clamp(v,a,b){return v<a?a:v>b?b:v}
+function serve(){g.bx=50;g.by=75;g.vx=g.vy=0;g.wait=0.5;g.ps=SPEED}
+function launch(){g.vy=(Math.random()<.5?1:-1)*55; g.vx=(Math.random()*2-1)*25}
+function paddle(p,y,dir){
+  if(g.vy*dir<=0) return false;
+  var face=y-dir*PH/2;
+  var touching=dir==1?g.by+R>=face&&g.by-R<=y+PH/2:g.by-R<=face&&g.by+R>=y-PH/2;
+  if(!touching||Math.abs(g.bx-p)>PW/2+R) return false;
+  g.by=face-dir*R;
+  var oldSpeed=Math.abs(g.vy), newSpeed=oldSpeed+(TOP_SPEED-oldSpeed)*CLIMB;
+  g.vy=-dir*newSpeed; g.ps=SPEED*newSpeed/55; g.vx=g.vx*newSpeed/oldSpeed;
+  g.vx=clamp(g.vx+(g.bx-p)/(PW/2)*25,-0.65*newSpeed,0.65*newSpeed);
+  return true}
+
+// ---------- THE AIs (playing only - no learning, no random moves) ----------
+// Q = memory downloaded from the router. Key = situation number (0-2915), value = [left, stay, right] scores.
+var bot={y:P1Y,dir:1,Q:{}}, topAI={y:P2Y,dir:-1,Q:{}};
+// LOOK: the same 6 senses as the trainer, turned into the same single number (see state() in pongai.lua)
+function state(ai,p){
+  var dx=clamp(Math.floor((g.bx-p)/6+0.5),-4,4);
+  var dist=clamp(Math.floor(Math.abs(ai.y-g.by)/25),0,5);
+  var coming=g.vy*ai.dir>0?1:0;
+  var side=g.vx<-5?-1:g.vx>5?1:0;
+  var wall=g.bx<20?-1:g.bx>W-20?1:0;
+  var opp=ai===bot?g.p2:g.p1, oppZone=opp<W/3?-1:opp>W*2/3?1:0;
+  return ((((dx+4)*6+dist)*2+coming)*3+side+1)*9+(wall+1)*3+oppZone+1}
+// CHOOSE: always the best move it knows. Never seen this situation = stay still.
+function choose(ai,p){var sc=ai.Q[state(ai,p)]; if(!sc) return 1; return sc[0]>sc[1]&&sc[0]>sc[2]?0:sc[2]>sc[1]?2:1}
+
+// ---------- ONE STEP ----------
+var steps=0,a1=1,a2=1,rally=0,longest=0,points=0,rallies=[];
+// While you watch: score, and the rewards each AI WOULD earn (+1 hit, +100 point, -1 miss) - for show only
+var score={blue:0,orange:0}, reward={blue:0,orange:0}, flash=null;
+function step(){
+  if(steps++%THINK==0){a1=choose(bot,g.p1);a2=choose(topAI,g.p2)}
+  g.p1=clamp(g.p1+(a1-1)*g.ps*DT,PW/2,W-PW/2);
+  g.p2=clamp(g.p2+(a2-1)*g.ps*DT,PW/2,W-PW/2);
+  if(g.wait>0){g.wait-=DT;if(g.wait<=0)launch();return}
+  var n=Math.min(500,Math.max(1,Math.ceil(Math.max(Math.abs(g.vx),Math.abs(g.vy))*DT/2)));
+  for(var k=0;k<n;k++){
+    g.bx+=g.vx*DT/n; g.by+=g.vy*DT/n;
+    if(g.bx<R){g.bx=R;g.vx=-g.vx} if(g.bx>W-R){g.bx=W-R;g.vx=-g.vx}
+    if(paddle(g.p1,P1Y,1)){rally++;reward.blue+=1;pop('+1','#6cf',g.bx,P1Y-6)}
+    if(paddle(g.p2,P2Y,-1)){rally++;reward.orange+=1;pop('+1','#fc6',g.bx,P2Y+8)}
+    if(g.by>H+R||g.by<-R){
+      var blueMissed=g.by>H+R;
+      if(blueMissed){score.orange++;reward.orange+=100;reward.blue-=1;pop('Orange +100 · Blue −1','#fc6',50,75)}
+      else{score.blue++;reward.blue+=100;reward.orange-=1;pop('Blue +100 · Orange −1','#6cf',50,75)}
+      longest=Math.max(longest,rally); rallies.push(rally); if(rallies.length>20) rallies.shift();
+      rally=0; points++; serve(); return }}}
+
+// ---------- DOWNLOAD THE BRAIN FROM THE ROUTER ----------
+// brain.txt lines:  P points eps longest  /  H points rally hard situations  /  B or T situation left stay right
+var trained=null, hist=[];
+function loadBrain(){
+  fetch('ai/brain.txt',{cache:'no-store'}).then(function(r){if(!r.ok) throw 0; return r.text()}).then(function(t){
+    var b={},tp={},h=[],p=null;
+    t.split('\n').forEach(function(line){
+      var f=line.split(' ');
+      if(f[0]=='P') p={points:+f[1],eps:+f[2],longest:+f[3],blue:+f[4]||0,orange:+f[5]||0};
+      else if(f[0]=='H') h.push({points:+f[1],rally:+f[2],hard:+f[3]});
+      else if(f[0]=='B'||f[0]=='T') (f[0]=='B'?b:tp)[+f[1]]=[+f[2],+f[3],+f[4]]});
+    bot.Q=b; topAI.Q=tp; trained=p; hist=h; showTraining()
+  }).catch(function(){document.getElementById('train').innerHTML='Could not reach the trainer. Is <b>pongai</b> running on the router?'})}
+
+function showTraining(){
+  if(!trained) return;
+  var now=hist[hist.length-1], first=hist[0];
+  document.getElementById('train').innerHTML=
+    '<b>Training on the router</b><br>'+
+    'Points practised: <b>'+trained.points.toLocaleString()+'</b><br>'+
+    (now?'Avg rally in training: <b>'+now.rally+'</b>'+(first&&first!==now?' <small>(was '+first.rally+')</small>':'')+'<br>'+
+         'Hard shots: '+now.hard+'%<br>':'<small>First progress report after 1,000 points</small><br>')+
+    'Points won: <span style="color:#6cf">Blue '+trained.blue.toLocaleString()+'</span> &middot; <span style="color:#fc6">Orange '+trained.orange.toLocaleString()+'</span><br>'+
+    'Longest rally ever: '+trained.longest.toLocaleString()+'<br>'+
+    'Situations learned: '+(Object.keys(bot.Q).length+Object.keys(topAI.Q).length).toLocaleString()+
+    (stats&&stats.pointsPerHour?'<br><small>Learning speed: '+stats.pointsPerHour.toLocaleString()+' points/hour</small>':'')}
+var stats=null;
+function loadStats(){fetch('ai/stats.json',{cache:'no-store'}).then(function(r){return r.json()}).then(function(s){stats=s;showTraining()}).catch(function(){})}
+loadBrain(); loadStats(); setInterval(loadBrain,5*60*1000); setInterval(loadStats,60*1000);
+
+// ---------- SCREEN ----------
+var pops=[];   // floating reward numbers
+function pop(text,c,x,y){pops.push({text:text,c:c,x:Math.min(Math.max(x,15),W-15),y:y,t:1})}
+var cv=document.getElementById('c'),cx=cv.getContext('2d'),scale=1;
+function resize(){var w=Math.min(innerWidth,innerHeight*W/H);cv.width=w;cv.height=w*H/W;scale=w/W}
+resize(); addEventListener('resize',resize);
+function draw(){
+  cx.fillStyle='#000';cx.fillRect(0,0,cv.width,cv.height);
+  cx.fillStyle='#fc6';cx.fillRect((g.p2-PW/2)*scale,(P2Y-PH/2)*scale,PW*scale,PH*scale);
+  cx.fillStyle='#6cf';cx.fillRect((g.p1-PW/2)*scale,(P1Y-PH/2)*scale,PW*scale,PH*scale);
+  cx.fillStyle='#fff';cx.beginPath();cx.arc(g.bx*scale,g.by*scale,R*scale,0,7);cx.fill();
+  // reward pop-ups: float up and fade out over 1 second
+  pops=pops.filter(function(p){return p.t>0});
+  pops.forEach(function(p){p.t-=1/60;cx.globalAlpha=Math.max(0,p.t);cx.fillStyle=p.c;cx.font='bold '+Math.round(4*scale)+'px sans-serif';cx.textAlign='center';
+    cx.fillText(p.text,p.x*scale,(p.y-(1-p.t)*6)*scale)});
+  cx.globalAlpha=1;
+  var avg=rallies.length?rallies.reduce(function(a,b){return a+b},0)/rallies.length:0;
+  document.getElementById('live').innerHTML='<b>Watching now</b> <small>(best moves only)</small><br>'+
+    'Score: <b style="color:#6cf">Blue '+score.blue+'</b> &ndash; <b style="color:#fc6">'+score.orange+' Orange</b><br>'+
+    'Rewards earned: <span style="color:#6cf">'+reward.blue+'</span> / <span style="color:#fc6">'+reward.orange+'</span><br>'+
+    'Rally: <b>'+rally+'</b> &middot; Longest: '+longest+'<br>Avg of last '+rallies.length+': '+avg.toFixed(1)}
+
+// ---------- MAIN LOOP: real time, 1/60 s steps ----------
+var last=performance.now(),acc=0;
+function loop(now){acc+=Math.min(.1,(now-last)/1000);last=now;while(acc>=DT){step();acc-=DT}draw();requestAnimationFrame(loop)}
+serve(); requestAnimationFrame(loop);
+</script></body></html>

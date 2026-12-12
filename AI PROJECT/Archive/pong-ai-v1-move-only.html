@@ -1,0 +1,146 @@
+<!DOCTYPE html>
+<html><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>AI Pong</title>
+<style>
+html,body{margin:0;height:100%;background:#000;color:#fff;font:14px sans-serif;overflow:hidden}
+canvas{display:block;margin:0 auto}
+#hud{position:fixed;top:8px;left:8px;line-height:1.5;background:rgba(0,0,0,.6);padding:8px 10px;border-radius:8px}
+#hud button{font:inherit;margin:4px 4px 0 0;padding:4px 10px;border:0;border-radius:5px;background:#333;color:#fff}
+#hud button.on{background:#2a7}
+</style></head><body>
+<canvas id="c"></canvas>
+<div id="hud">
+  <div id="stats"></div>
+  <button data-s="1" class="on">1x</button><button data-s="10">10x</button><button data-s="200">200x</button>
+</div>
+<script>
+// ---------- sizes (same as pong.html) ----------
+var W=100, H=150, PW=20, PH=3, R=2.2, P1Y=142, P2Y=8;
+var SPEED=60;      // how fast a paddle moves, in units per second
+var DT=1/60;       // one physics step = 1/60 of a second (fixed, so fast-forward plays the same game)
+var THINK=3;       // the AIs make a new decision every 3 steps (20 times a second)
+
+// ---------- learning settings ----------
+var ALPHA=0.1;     // learning rate: how big a nudge each update gives
+var GAMMA=0.97;    // how much it cares about the future (0 = only now, 1 = forever)
+var eps=1;         // exploration: chance of a random move. Starts at 100%, shrinks as they learn
+
+// ---------- game state ----------
+var g={bx:50,by:75,vx:0,vy:0,p1:50,p2:50,s1:0,s2:0,wait:0};
+
+function clamp(v,a,b){return v<a?a:v>b?b:v}
+
+// ---------- physics (from pong.html) ----------
+function serve(){g.bx=50;g.by=75;g.vx=g.vy=0;g.wait=0.5}   // wait half a second, then launch
+function launch(){var d=Math.random()<.5?1:-1; g.vy=d*55; g.vx=(Math.random()*2-1)*25}
+
+// now returns true when the paddle hits the ball, so we can hand out a reward
+function paddle(p,y,dir){
+  if(g.vy*dir<=0) return false;       // only when moving toward that paddle
+  var face=y-dir*PH/2;
+  if((dir==1&&g.by+R>=face&&g.by-R<=y+PH/2)||(dir==-1&&g.by-R<=face&&g.by+R>=y-PH/2)){
+    if(Math.abs(g.bx-p)<=PW/2+R){
+      g.by=face-dir*R; g.vy=-g.vy*1.05; g.vx+=(g.bx-p)/(PW/2)*25;
+      g.vx=clamp(g.vx,-90,90); g.vy=clamp(g.vy,-140,140); return true}}
+  return false}
+
+// ---------- the two AIs ----------
+// each one has its own memory (Q-table), its last situation + move, and the reward it's collecting
+function makeAI(name,y,dir){return {name:name,y:y,dir:dir,Q:{},prevS:null,prevA:0,r:0,hits:0}}
+var bot=makeAI('Bottom',P1Y,1), topAI=makeAI('Top',P2Y,-1);
+var ACTIONS=['left','stay','right'];
+
+// LOOK: squash the exact positions into a short label the AI can remember
+function state(ai,p){
+  var dx=clamp(Math.round((g.bx-p)/6),-4,4);            // ball left/right of my paddle, 9 buckets
+  var dist=clamp(Math.floor(Math.abs(ai.y-g.by)/25),0,5); // how far away the ball is, 6 buckets
+  var coming=g.vy*ai.dir>0?1:0;                          // is it heading toward me?
+  var side=g.vx<-5?-1:g.vx>5?1:0;                        // is it drifting left, straight or right?
+  return dx+','+dist+','+coming+','+side}
+
+// the scores for each move in this situation (all 0 the first time = "I know nothing")
+function q(ai,s){return ai.Q[s]||(ai.Q[s]=[0,0,0])}
+function best(arr){var b=0;for(var i=1;i<3;i++)if(arr[i]>arr[b])b=i;return b}
+
+// CHOOSE: usually the best-scoring move, sometimes a random one (exploring)
+function choose(ai,s){return Math.random()<eps?Math.floor(Math.random()*3):best(q(ai,s))}
+
+// LEARN: the Q-learning rule. Nudge the old score toward (reward + best future score)
+function learn(ai,s){
+  if(ai.prevS===null) return;
+  var old=q(ai,ai.prevS);
+  var future=s===null?0:GAMMA*Math.max.apply(null,q(ai,s));   // s===null means the point is over
+  // ===== THE CORE LEARNING RULE =====
+  //   new score = old score + ALPHA * (reward + future - old score)
+  // (reward + future) = what the move turned out to be worth
+  // minus old score   = how wrong its guess was
+  // ALPHA             = only fix 10% of the mistake each time
+  old[ai.prevA]+=ALPHA*(ai.r+future-old[ai.prevA]);
+  ai.r=0}
+
+// one decision for one AI: look, learn from the last move, choose the next one
+function think(ai,p){
+  var s=state(ai,p);
+  learn(ai,s);
+  ai.prevS=s; ai.prevA=choose(ai,s);
+  return ai.prevA}
+
+// ---------- stats ----------
+var points=0, rally=0, rallies=[], best_=0, act1=1, act2=1, steps=0;
+
+function endPoint(loser){
+  loser.r-=1;                              // REWARD: -1 for missing
+  learn(bot,null); learn(topAI,null);        // final lesson of this point, no future after it
+  bot.prevS=topAI.prevS=null;
+  rallies.push(rally); if(rallies.length>50) rallies.shift();
+  best_=Math.max(best_,rally); rally=0; points++;
+  eps=Math.max(0.02,eps*0.995);            // explore a bit less after every point
+  serve()}
+
+// ---------- one physics step ----------
+function step(){
+  if(steps++%THINK==0){ act1=think(bot,g.p1); act2=think(topAI,g.p2) }   // ACT
+  g.p1=clamp(g.p1+(act1-1)*SPEED*DT,PW/2,W-PW/2);   // action 0=left(-1), 1=stay(0), 2=right(+1)
+  g.p2=clamp(g.p2+(act2-1)*SPEED*DT,PW/2,W-PW/2);
+  if(g.wait>0){ g.wait-=DT; if(g.wait<=0) launch(); return }
+  g.bx+=g.vx*DT; g.by+=g.vy*DT;
+  if(g.bx<R){g.bx=R;g.vx=-g.vx} if(g.bx>W-R){g.bx=W-R;g.vx=-g.vx}
+  if(paddle(g.p1,P1Y,1)) {bot.r+=1;bot.hits++;rally++}   // REWARD: +1 for a hit
+  if(paddle(g.p2,P2Y,-1)){topAI.r+=1;topAI.hits++;rally++}
+  if(g.by>H+R){g.s2++;endPoint(bot)} else if(g.by<-R){g.s1++;endPoint(topAI)}}
+
+// ---------- drawing ----------
+var cv=document.getElementById('c'), cx=cv.getContext('2d'), scale=1;
+function resize(){var w=Math.min(innerWidth,innerHeight*W/H); cv.width=w; cv.height=w*H/W; scale=w/W}
+resize(); addEventListener('resize',resize);
+
+function draw(){
+  cx.fillStyle='#000'; cx.fillRect(0,0,cv.width,cv.height);
+  cx.strokeStyle='#444'; cx.setLineDash([6,8]); cx.beginPath();
+  cx.moveTo(0,cv.height/2); cx.lineTo(cv.width,cv.height/2); cx.stroke(); cx.setLineDash([]);
+  cx.fillStyle='#fc6'; cx.fillRect((g.p2-PW/2)*scale,(P2Y-PH/2)*scale,PW*scale,PH*scale);
+  cx.fillStyle='#6cf'; cx.fillRect((g.p1-PW/2)*scale,(P1Y-PH/2)*scale,PW*scale,PH*scale);
+  cx.fillStyle='#fff'; cx.beginPath(); cx.arc(g.bx*scale,g.by*scale,R*scale,0,7); cx.fill();
+  var avg=rallies.length?rallies.reduce(function(a,b){return a+b},0)/rallies.length:0;
+  document.getElementById('stats').innerHTML=
+    'Points played: '+points+'<br>'+
+    'Avg rally (last 50): <b>'+avg.toFixed(1)+'</b> hits<br>'+
+    'Longest rally: '+best_+'<br>'+
+    'Exploring: '+Math.round(eps*100)+'%<br>'+
+    '<span style="color:#fc6">Top</span> '+g.s2+' &middot; <span style="color:#6cf">Bottom</span> '+g.s1+'<br>'+
+    'Situations remembered: '+Object.keys(bot.Q).length+' / '+Object.keys(topAI.Q).length}
+
+// ---------- speed buttons ----------
+var speed=1;
+document.querySelectorAll('#hud button').forEach(function(b){b.onclick=function(){
+  speed=+b.dataset.s; document.querySelectorAll('#hud button').forEach(function(x){x.classList.toggle('on',x==b)})}});
+
+// ---------- main loop ----------
+var last=performance.now(), acc=0;
+function loop(now){
+  acc+=Math.min(.1,(now-last)/1000)*speed; last=now;
+  while(acc>=DT){ step(); acc-=DT }   // run as many fixed steps as the speed asks for
+  draw(); requestAnimationFrame(loop)}
+serve(); requestAnimationFrame(loop);
+</script></body></html>

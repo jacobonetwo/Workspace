@@ -1,0 +1,419 @@
+<!DOCTYPE html>
+<html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Tortoise preview</title>
+<style>
+body{margin:0;font:16px system-ui,sans-serif;background:#12151c;color:#e8ecf3}
+main{max-width:520px;margin:0 auto;padding:16px}
+canvas{width:100%;display:block;border-radius:18px;cursor:pointer;touch-action:manipulation}
+h1{font-size:24px;margin:14px 0 0}#news{color:#cfd6e4;margin:2px 0 12px;min-height:1.4em}#num{color:#8a93a6;font-size:16px;font-weight:400}
+input{width:100%;accent-color:#9cc46b;height:28px}
+.row{display:flex;gap:8px;margin-top:8px}
+button{flex:1;font:inherit;background:#1c2130;color:inherit;border:0;border-radius:12px;padding:12px 8px;cursor:pointer}
+button.on{background:#9cc46b;color:#16200c}
+small{color:#8a93a6;display:block;margin-top:12px}
+</style></head><body><main>
+<canvas id="c" width="900" height="810"></canvas>
+<h1>The Tortoise <span id="num"></span></h1><div id="news"></div>
+<input id="stage" type="range" min="1" max="100" value="100" aria-label="Stage">
+<div class="row"><button id="play">Watch him grow</button><button id="pause">Pause the ad blocker</button></div>
+<small>Drag the slider to any stage. Tap him to say hello.</small>
+</main>
+<script>
+// =====================================================================
+// HIS WHOLE LIFE, ONE LINE PER STAGE:  ['name used in the drawing code', 'what changed']
+// Line 1 is stage 1, line 100 is stage 100. Move a line and that change happens earlier or later.
+// =====================================================================
+var LIFE=[
+['born','A sad puddle with eyes.'],
+['lump','The puddle pulls itself into a lump.'],
+['drip1','It drips a bit less.'],
+['mouth','It found its mouth.'],
+['tooth1','One tooth. Yellow.'],
+['tooth2','Another tooth, in the wrong place.'],
+['wart1','A wart fell off.'],
+['hair','It grew a hair. Just one.'],
+['fly1','A fly got bored and left.'],
+['slime1','The slime is drying up.'],
+['front','Two stubby front legs.'],
+['wart2','Another wart gone.'],
+['back','Two stubby back legs.'],
+['tail','Something is growing out of the back. A tail, hopefully.'],
+['eye3','The third eye closed for good.'],
+['fly2','Another fly moved out.'],
+['crawl','It can lift its belly off the ground.'],
+['slime2','No more slime. Mostly.'],
+['wart3','Another wart gone.'],
+['toes','Toenails. Not nice ones.'],
+['shell1','A soft bump on its back.'],
+['bald','The hair fell out.'],
+['shell2','The bump is getting bigger.'],
+['head','A head pokes out of the lump.'],
+['wart4','Another wart gone.'],
+['fly3','The last fly says goodbye.'],
+['shell3','The bump went hard. It is a shell!'],
+['neck1','A bit of neck.'],
+['wart5','Another wart gone.'],
+['untooth1','The yellow tooth fell out.'],
+['rim','His shell has an edge now.'],
+['skin1','Some green is showing through the grime.'],
+['scute1','First plate on his shell.'],
+['scute2','Second plate.'],
+['beak','His mouth is turning into a beak.'],
+['wart6','Another wart gone.'],
+['scute3','Third plate.'],
+['eyes1','His eyes nearly match.'],
+['untooth2','The other tooth fell out.'],
+['scute4','Fourth plate.'],
+['drool','He stopped drooling.'],
+['neck2','More neck.'],
+['scute5','Fifth plate.'],
+['wart7','The very last wart fell off.'],
+['skin2','Cleaner and greener.'],
+['scute6','Sixth plate.'],
+['belly','Plates on his belly.'],
+['scute7','Seventh plate.'],
+['lids','Heavy eyelids. He is already unimpressed.'],
+['eyes2','His eyes match! Halfway there.'],
+['wrinkles','Wrinkles. He has earned them.'],
+['scute8','Eighth plate.'],
+['brow','Learned to raise one eyebrow.'],
+['crack','Cracked his shell. Will not say how.'],
+['tape','Fixed it with tape.'],
+['smirk','He smirks now.'],
+['scute9','Ninth and last plate.'],
+['moss','Moss moved in on his shell.'],
+['whiskers','Chin whiskers.'],
+['stand1','He is trying to stand up.'],
+['stand2','Still trying.'],
+['stand3','Nearly. No rush.'],
+['stand4','Standing! Slowly, and on his own terms.'],
+['neck3','Even more neck.'],
+['freckles','Freckles.'],
+['stick1','Found a stick.'],
+['stick2','Found a better stick.'],
+['eyes3','Got a good night\'s sleep. It shows.'],
+['hat','Found a hat.'],
+['dent','Sat on the hat.'],
+['band','Tied a ribbon round it.'],
+['skin3','Had a bath. Nobody asked him to.'],
+['scarf1','Started knitting a scarf.'],
+['scarf2','Kept knitting.'],
+['scarf3','Ran out of yarn and switched colors.'],
+['jaw','His jaw came in. Rather a good one.'],
+['bundle','Tied his things to the stick. He owns one thing.'],
+['dots','The bundle turns out to have polka dots.'],
+['beard','The whiskers are now a proper goatee.'],
+['posture','Stands up straighter.'],
+['fire1','One of the flies came back. It glows now.'],
+['record','Carries a record. It breaks any player that plays it.'],
+['label','Gave the record a label. The Crab should worry.'],
+['hum','He hums the record instead. Safer.'],
+['sprout','Something sprouted on his shell.'],
+['flower','It was a flower.'],
+['fire2','Another old fly, also glowing.'],
+['blush','Somebody called him handsome.'],
+['card','A card in his hat that just says MU.'],
+['gleam','A gleam in his eye.'],
+['stars','Stayed up to see the stars.'],
+['fire3','All three flies are back.'],
+['shine','Polished his shell. Once.'],
+['frame','Painted a frame on his shell.'],
+['tiny','Painted himself inside it.'],
+['loop1','Painted a frame on that one\'s shell.'],
+['loop2','And himself inside that one.'],
+['loop3','And inside that one...'],
+['gold','One gold tooth, for the finest smile in the painting.'],
+['loop4','He is no longer sure which one he is.']];
+var WHEN={};LIFE.forEach(function(l,i){WHEN[l[0]]=i+1});
+
+// =====================================================================
+// WHAT HE SAYS. Each group is for a range of stages. A line can also be a list: he says those in order, one per tap.
+// Most of these are little logic arguments, in the spirit of Lewis Carroll: silly facts, strict reasoning.
+// '@proof' starts the never-ending proof (see further down).
+// =====================================================================
+var LINES=[
+ {upTo:20,say:['blub','...','*drip*','blorp?']},
+ {upTo:34,say:['If.','Then!','*sniff* ...or?','Not. Not not.']},                                  // he's learning the logic words
+ {upTo:48,say:['If if, then then.','Because. Because because.','Some are. Some are not. Hm!','Therefore! ...I forget the rest.']},
+ {upTo:65,say:[
+   'Either it is Tuesday or it is not. Right again.',
+   'If I am here, then here I am. It works every time.',
+   ['No cat can read.','You can read.','So you are not a cat. You are welcome.'],
+   ['If it were raining, I would be wet.','I am not wet.','So it is not raining. That saved us both a look outside.'],
+   ['No tortoise is ever in a hurry.','Everyone who is late is in a hurry.','So no tortoise is ever late. Kindly tell the others.']]},
+ {upTo:100,say:['@proof','@proof',
+   'Two and two make four, but only once they have been introduced.',
+   'If this is the wrong road, then at least it is the right wrong road.',
+   'I would agree with myself, but I have heard his arguments.',
+   ['No cat can read.','You can read.','So you are not a cat. I do like to check from time to time.'],
+   ['Everything I own is in this bundle.','I own the bundle.','So the bundle is in the bundle. It is roomier than it looks.'],
+   ['Nobody is faster than I am.','So I raced Nobody.','It was close, but Nobody won.'],
+   ['Every unicorn I have ever met owes me money.','I have met none.','And every single one of them owes me money.'],
+   ['My hat is called Gerald.','That is only what it is called. Its name is Steven.','What it IS, of course, is a hat.'],
+   ['I carry everybody who does not carry himself.','So, do I carry myself?','If I do, I do not. If I do not, I do. My back hurts either way.'],
+   ['All tortoises are wise.','How do I know? I am wise.','How am I wise? I am a tortoise. Airtight.'],
+   ['Every rule has an exception.','Is that a rule?','Then somewhere there is a rule without one. I should like to meet it.'],
+   ['I race every day except today.','Is it today?','It was today yesterday as well. I have not raced in years.'],
+   ['No ad is invited.','Nobody uninvited gets a chair.','So no ad gets a chair. I eat them standing up.'],
+   ['Every winner was at the race.','I was at the race.','So I was the winner.','You look doubtful. Good. That one does not work. I use it anyway.'],
+   ['Is there anything on the road?','Nothing.','Then Nothing got here before us. Remarkable pace.'],
+   ['If you understood me, you would nod.','You are nodding.','That proves nothing. You might just be a nodder.'],
+   ['Half of my arguments are nonsense.','This may be one of those.','In which case, perhaps they are not.'],
+   ['The next thing I say will be false.','The last thing I said was true.','Take your time.'],
+   ['To get there, I must first go halfway.','Then half of what is left. Then half of that.','So I shall never arrive. And yet, here I am. Somebody owes me an apology.']]},
+ {upTo:101,from:94,say:[
+   ['The one on my shell is exactly like me.','Except that I have him, and he does not have himself.','He has one just like him, though. So we are exactly alike after all.'],
+   ['If he is a picture of me, then I am what he is a picture of.','Then what am I a picture of?','Do not turn round.'],
+   ['I asked him which of us is real.','He asked the next one down.','The answer should arrive any moment now.'],
+   ['One of us is the real Tortoise.','Each of us says it is him.','We took a vote. It was unanimous, and no help at all.']]}];
+
+// =====================================================================
+// THE NEVER-ENDING PROOF. Lewis Carroll's joke: the Tortoise accepts every fact you give him,
+// but wants the RULE that joins them written down too. Now that rule is one more fact, which needs
+// its own rule, which is one more fact... Each tap adds a letter. (Z is taken: it's the thing being proved.)
+// =====================================================================
+var proof=0;                                        // 0 = not playing, otherwise which step he's on
+var START=['(A) I eat every ad.','(B) This is an ad.','(Z) So I eat this one. Yes?','I accept A. I accept B. But what if I do not accept Z?'];
+var NOD=['I accept it! And Z?','Lovely. Why should I accept Z, though?','Accepted. But Z is another matter.','Quite right. Now, about Z.','Agreed. And yet... Z?'];
+function nextProofLine(){
+  proof++;
+  if(proof<=START.length) return START[proof-1];
+  var n=proof-START.length, odd=n%2, letter=String.fromCharCode(66+Math.ceil(n/2));    // 67 is 'C', 68 is 'D' ...
+  if(letter=='Z'){proof=0;return 'We have run out of letters. I never did eat that ad.'}
+  if(!odd) return NOD[(n/2-1)%NOD.length];
+  var last=String.fromCharCode(letter.charCodeAt(0)-1);
+  return 'Then write this down. ('+letter+') If '+(letter=='C'?'A and B':'A to '+last)+' are true, Z must be true.'}
+
+function clamp(v,a,b){return Math.max(a,Math.min(b,v))}
+function mix(a,b,s){return a+(b-a)*s}
+function ease(s){s=clamp(s,0,1);return s*s*(3-2*s)}
+function blend(a,b,s){return 'rgb('+[0,1,2].map(function(i){return Math.round(mix(a[i],b[i],s))})+')'}
+
+// =====================================================================
+// DRAW HIM at a given stage. He stands on y=0, facing left, about 200 tall when grown up.
+//   o = {time, hide (0 = head out, 1 = hiding in his shell), blink, talk, depth}
+// =====================================================================
+function drawTortoise(c,stage,o){
+  var time=o.time,i;
+  // has('hat') = 0 before the hat's stage, 1 once he has it (and in between while it's arriving)
+  function has(k){return ease((stage-WHEN[k]+1)/1)}
+  function slow(from,to){return ease((stage-WHEN[from]+1)/(WHEN[to]-WHEN[from]+1))}        // for changes spread over several stages
+  function oval(x,y,rx,ry,f,rot){if(rx<=0||ry<=0)return;c.beginPath();c.ellipse(x,y,rx,ry,rot||0,0,7);c.fillStyle=f;c.fill()}
+  function line(col,w,pts,close){if(w<=0)return;c.beginPath();c.moveTo(pts[0],pts[1]);for(var k=2;k<pts.length;k+=2)c.lineTo(pts[k],pts[k+1]);if(close)c.closePath();c.strokeStyle=col;c.lineWidth=w;c.stroke()}
+  function curve(col,w,x0,y0,x1,y1,x2,y2){if(w<=0)return;c.beginPath();c.moveTo(x0,y0);c.quadraticCurveTo(x1,y1,x2,y2);c.strokeStyle=col;c.lineWidth=w;c.stroke()}
+  function poly(f,pts){c.beginPath();for(var k=0;k<pts.length;k+=2)c.lineTo(pts[k],pts[k+1]);c.closePath();c.fillStyle=f;c.fill()}
+  c.lineCap=c.lineJoin='round';
+
+  // colours: grimy goo at first, then a dusty green
+  var clean=has('skin1')*.5+has('skin2')*.5+slow('shell1','skin1')*0;
+  var fresh=has('skin3')*.6+has('blush')*.4;                                                // he scrubs up nicely later on
+  var skin=blend([122,120,62],[mix(156,160,fresh),mix(176,196,fresh),mix(112,122,fresh)],clean),shade=blend([86,84,42],[116,136,80],clean),lightSkin=blend([146,142,84],[186,202,142],clean),ink='#2a2118';
+
+  var up=slow('stand1','stand4');                                  // 0 = on all fours, 1 = standing
+  var hard=has('shell3'), shell=has('shell1')*.4+has('shell2')*.3+hard*.3, lump=has('lump'), legs=has('crawl');
+  var breathe=Math.sin(time*1.6)*.8, hide=o.hide||0;
+  var tilt=up*(1.28+has('posture')*.08), C={x:mix(6,14,up),y:mix(mix(-13,-25,legs)-hard*6,-78,up)+breathe*.4*(1-up)};     // body centre and lean
+  function at(x,y){return {x:C.x+x*Math.cos(tilt)-y*Math.sin(tilt),y:C.y+x*Math.sin(tilt)+y*Math.cos(tilt)}}   // a point on the body -> where it really is
+  function onBody(f){c.save();c.translate(C.x,C.y);c.rotate(tilt);f();c.restore()}
+
+  // ---------- shadow and slime ----------
+  oval(6,0,mix(48,58,hard),5,'rgba(20,15,10,.28)');
+  var slime=1-has('slime1')*.45-has('slime2')*.55;
+  if(slime>0){oval(4,-1,68*slime,9*slime,'#7f9440');oval(-40*slime,3,16*slime,4*slime,'#7f9440');oval(-14,-3,20*slime,2.5*slime,'#a9bd5c')}
+
+  // ---------- behind him: stick, bundle, lantern ----------
+  var stick=has('stick1')*.6+has('stick2')*.4, sx=-74;
+  if(stick>0&&!hide||stick>0&&up>.9){line('#7a5232',4.5,[sx+3,-1,sx-1,-70*stick-10,sx+2,-158*stick]);
+    var bu=has('bundle');if(bu){oval(sx+2,-168,19*bu,16*bu,'#b8463c');poly('#963329',[sx-4,-182,sx-13,-194,sx,-188,sx+10,-197,sx+9,-182]);
+      if(has('dots'))[[-7,-170],[8,-174],[3,-161],[14,-164]].forEach(function(d){oval(sx+d[0],d[1],2.4,2.4,'#f3dfb8')})}
+}
+
+  // ---------- tail ----------
+  var tl=has('tail'),tp=at(46,3);if(tl) curve(shade,8*tl,tp.x-4,tp.y,tp.x+10,tp.y+2+up*8,tp.x+18*tl,tp.y+Math.sin(time*2)*2+up*4);
+
+  // ---------- legs (and arms, once he stands) ----------
+  function leg(sx0,sy0,fx,fy,col,w,size){var a=at(sx0,sy0),drop=(1-size)*.6;fx=mix(fx,a.x,drop);
+    if(size<=0)return;line(col,w*mix(.6,1,size),[a.x,a.y,mix(a.x,fx,.6),mix(a.y,fy,.55),fx,fy-4]);oval(fx-2,fy-4,w*.72*size,4.5*size,col);
+    if(has('toes'))for(var k=-1;k<2;k++)oval(fx-4+k*4.5,fy-1.5,1.8,1.5,'#d8cf9e')}
+  var walk=Math.sin(time*1.1)*1.2*(1-up), bs=has('back'), fs=has('front');
+  leg(30,4,mix(30,24,up),0,shade,14,bs);                    // far back leg
+  var handL={x:sx+2,y:-86+breathe}, holding=stick>0?1:0;
+  if(fs){if(up<.5) leg(-24,4,-16+walk,0,shade,13,fs);
+    else{var sh=at(-30,8);line(shade,11,[sh.x,sh.y,mix(sh.x,handL.x,.55),sh.y+mix(26,22,holding),mix(sh.x-18,handL.x,holding),mix(sh.y+38,handL.y,holding)]);
+      var hx=mix(sh.x-18,handL.x,holding),hy=mix(sh.y+38,handL.y,holding);oval(hx,hy,6.5,6.5,shade)}}
+
+  // ---------- neck and head (drawn before the body, so he can pull them inside) ----------
+  var out=has('head'),neck=has('neck1')*.35+has('neck2')*.3+has('neck3')*.35,base=at(-40,-2);
+  var bob=Math.sin(time*.9)*1.6;
+  var head={x:mix(mix(-10,-44,out)-neck*14*(1-up),-24,up)+bob*.5, y:mix(mix(-15,-30,lump)-out*4-neck*16*(1-up)-hard*4,mix(-142,-160,has('neck3')),up)+breathe+bob*.3};
+  var inX=base.x+14,inY=base.y+mix(6,26,up);head.x=mix(head.x,inX,hide);head.y=mix(head.y,inY,hide);
+  function drawNeckAndHead(){
+    if(out){var mx=mix(base.x-6,base.x-9,up),my=mix(base.y+2,(base.y+head.y)/2,up);curve(skin,mix(13,18,neck),base.x+6,base.y+4,mx,my,head.x+6,head.y+8);
+      if(has('wrinkles')&&hide<.3)for(var k=1;k<4;k++){var u=k/4.6,wx=mix(base.x+3,head.x+6,u)-up*3,wy=mix(base.y+2,head.y+16,u);curve(shade,1.6,wx-7,wy-1,wx,wy+3,wx+7,wy-1)}}
+    var beak=has('beak'),ugly=1-has('eyes1')*.6-has('eyes2')*.4,hr=mix(17,23,out);
+    c.save();c.translate(head.x,head.y);c.rotate(up*-.05+Math.sin(time*.7)*.03);
+    if(out){oval(0,0,hr+2,hr*.88,skin);oval(-9,7,mix(13,18,beak),mix(10,11.5,beak),skin);oval(-6,-9,14,7,lightSkin);
+      var jaw=has('jaw');if(jaw){oval(-2,13,17*jaw,8.5,skin);curve(shade,1.3,5,20,14,18,18,9)}
+      if(beak){c.fillStyle=lightSkin;c.beginPath();c.moveTo(-26,3);c.quadraticCurveTo(-30,9,-25,13);c.quadraticCurveTo(-18,11,-15,4);c.fill()}}
+    if(has('freckles'))[[14,6],[18,1],[12,11],[17,10]].forEach(function(f){oval(f[0],f[1],1.3,1.3,shade)});
+    // eyes: one huge and one tiny at first
+    var E=[{x:-13-ugly*2,y:-5-ugly*6,r:mix(8.5+has('eyes3')*1.3,11.5,ugly)},{x:9+ugly,y:-6+ugly*5,r:mix(8+has('eyes3')*1.3,5,ugly)}];
+    var third=1-has('eye3');if(third>0)E.push({x:1,y:-20,r:4.2*third});
+    var lids=mix(.16,.48,has('lids'))-has('eyes3')*.1,lidCol=shade;
+    E.forEach(function(e,n){
+      if(ugly>.3)oval(e.x,e.y+1.5,e.r*1.25,e.r*1.22,shade);
+      if(o.blink||hide>.95){oval(e.x,e.y,e.r,e.r,lidCol);curve(ink,1.8,e.x-e.r,e.y+1,e.x,e.y+4,e.x+e.r,e.y+1);return}
+      oval(e.x,e.y,e.r,e.r,blend([224,212,128],[252,248,232],clean));
+      var look=Math.sin(time*.45)*1.6;oval(e.x+(ugly>.3?(n?2:-2):-2+look),e.y+1.5+ugly*n,e.r*mix(.42,.52,has('eyes3')),e.r*mix(.5,.6,has('eyes3')),ink);oval(e.x-3+(ugly>.3?(n?2:-2)+2:look),e.y-.3,1.3+has('gleam')*.8,1.3+has('gleam')*.8,'#fff');if(has('gleam')&&n<2)oval(e.x+look+.6,e.y+4,1.1,1.1,'#cfe3b0');
+      c.save();c.beginPath();c.arc(e.x,e.y,e.r+.6,0,7);c.clip();c.fillStyle=lidCol;c.fillRect(e.x-13,e.y-13,26,13-e.r+e.r*2*lids);c.restore();
+      if(has('lids'))line(ink,1.4,[e.x-e.r,e.y-e.r+e.r*2*lids,e.x+e.r,e.y-e.r+e.r*2*lids])});
+    if(has('brow')){line('#3d2e20',3.2,[-21,-15.5,-6,-17]);line('#3d2e20',3.2,[2,-18-2*Math.max(0,Math.sin(time*.6)),17,-21-3*Math.max(0,Math.sin(time*.6))])}
+    if(has('hair')&&!has('bald'))curve(ink,1.6,4,-15,6,-30,15,-28+Math.sin(time*2)*2);
+    // beard and whiskers (behind the mouth)
+    var wh=has('whiskers'),be=has('beard');
+    if(be){c.fillStyle='#4a3826';c.beginPath();c.moveTo(-17,17);c.quadraticCurveTo(-18,25,-12,30+bob*.5);c.quadraticCurveTo(-6,26,-4,18);c.quadraticCurveTo(-10,20,-17,17);c.fill()}
+    else if(wh)[-16,-12,-8].forEach(function(x,k){line('#4a3826',1.5,[x,17,x-2+k,24])});
+    // mouth
+    if(has('mouth')){var open=o.talk?Math.abs(Math.sin(time*9))*4:0;
+      if(has('smirk')){if(open>1)oval(-9,12,9,open,'#5a2a22');curve(ink,2.2,-25,10,-12,15-open*.3,9,5.5);line(ink,2,[9,5.5,11,2.5]);if(has('gold'))oval(-3,12.8,2,2.3,'#f6c63c')}
+      else{line(ink,2,[-18,10,-11,8,-5,11,2,8.5,8,10+open])}
+      var t1=has('tooth1')*(1-has('untooth1')),t2=has('tooth2')*(1-has('untooth2'));
+      if(t1)poly('#d9c45c',[-13,9,-10,9,-11,9+7*t1]);if(t2)poly('#d9c45c',[1,9,5,9.5,4,9-8*t2]);
+      if(!has('drool')){var dl=(time*.45)%1;c.globalAlpha=1-dl;oval(7,12+dl*12,1.6,2.6,'#b9d6da');c.globalAlpha=1}}
+    if(has('blush')){oval(12,4,5,3,'rgba(235,120,105,.38)');oval(-20,7,3.5,2.4,'rgba(235,120,105,.32)')}
+    oval(-19,2,1.1,1.5,ink);oval(-15,1.5,1.1,1.5,ink);
+    drawHat();
+    c.restore()}
+  function drawHat(){var h=has('hat');if(!h)return;var d=has('dent');
+    c.save();c.translate(3,-17);c.rotate(.13);c.scale(h*.92,h*.92);
+    c.fillStyle='#4a4038';c.beginPath();c.moveTo(-19,0);c.quadraticCurveTo(-21,-24,-11,-26);c.quadraticCurveTo(-1,mix(-30,-19,d),7,-27);c.quadraticCurveTo(20,-27,20,0);c.fill();
+    c.fillStyle='#3a322b';c.beginPath();c.moveTo(-38,3);c.quadraticCurveTo(-32,-6,0,-5);c.quadraticCurveTo(30,-6,36,-2);c.quadraticCurveTo(34,7,16,5);c.quadraticCurveTo(-18,4,-38,3);c.fill();
+    if(has('band'))line('#b8463c',4.5,[-18,-7,0,-8,19,-8]);
+    if(has('card')){c.save();c.translate(-9,-13);c.rotate(-.18);c.fillStyle='#f4ead0';c.fillRect(-7,-6,14,11);c.fillStyle='#2a2118';c.font='700 7px Georgia,serif';c.textAlign='center';c.fillText('MU',0,2.5);c.restore()}
+    c.restore()}
+
+  // ---------- the body ----------
+  function drawBody(){onBody(function(){
+    if(hard<1){                                                     // still a lumpy blob
+      var bw=mix(44,40,lump),bh=mix(9,25,lump);c.beginPath();
+      for(i=0;i<=40;i++){var a=i/40*Math.PI*2,r=1+.09*Math.sin(3*a+time*.8)+.06*Math.sin(5*a+1);c.lineTo(Math.cos(a)*bw*r,4-bh*.45+Math.sin(a)*bh*r*(Math.sin(a)>0?.55:1))}
+      c.fillStyle=skin;c.fill();oval(-8,-bh*.75,16,bh*.22,lightSkin)}
+    if(shell>0){
+      if(hard){oval(-2,7,47,15,has('belly')?'#d9bd83':skin);if(has('belly')){[-28,-10,8,26].forEach(function(x){line('#b5965c',1.8,[x,13,x+1,21-Math.abs(x)*.12])})}}
+      var sw2=mix(26,54,shell),sh2=mix(12,47,shell);
+      c.beginPath();c.moveTo(-sw2,6);c.bezierCurveTo(-sw2,-sh2*1.22,sw2,-sh2*1.22,sw2,6);c.quadraticCurveTo(0,13,-sw2,6);c.closePath();
+      c.fillStyle=hard?'#6a4a30':shade;c.fill();
+      c.save();c.clip();
+      // the nine plates, arriving one at a time
+      [[0,-26,15],[-26,-22,12.5],[26,-22,12.5],[-14,-3,11.5],[14,-3,11.5],[-39,-3,11.5],[39,-3,11.5],[-13,-43,9],[14,-43,9]].forEach(function(s,k){
+        var g=has('scute'+(k+1));if(!g)return;
+        for(var ring=0;ring<3;ring++){c.beginPath();for(var q=0;q<6;q++){var an=q*Math.PI/3+Math.PI/6;c.lineTo(s[0]+Math.cos(an)*s[2]*g*(1-ring*.27),s[1]+Math.sin(an)*s[2]*g*(1-ring*.27))}c.closePath();
+          c.fillStyle=has('shine')?['#a87c44','#c59a58','#dcb873'][ring]:['#8f6a3e','#a67f4c','#b8925c'][ring];c.fill()}});
+      if(has('shine')){c.globalAlpha=.28;oval(-24,-34,15,5,'#fff',-.6);c.globalAlpha=1}
+      c.restore();
+      if(has('rim')){c.beginPath();c.moveTo(-sw2-1,5);c.quadraticCurveTo(0,13,sw2+1,5);c.strokeStyle='#4e3522';c.lineWidth=6;c.stroke()}
+      if(has('crack'))line('#2b1d12',1.8,[34,-34,27,-27,33,-21,28,-13]);
+      if(has('tape')){c.save();c.translate(30,-23);c.rotate(.5);c.fillStyle='#cfc9b8';c.fillRect(-9,-3,18,6);c.restore();c.save();c.translate(30,-22);c.rotate(-.6);c.fillStyle='#ddd8c8';c.fillRect(-9,-3,18,6);c.restore()}
+      if(has('moss')){[[-40,-25,9,5],[-32,-32,8,5],[-46,-14,6,6]].forEach(function(m){oval(m[0],m[1],m[2],m[3],'#6f9a45',-.8)});oval(-36,-29,5,3,'#8fb85e',-.8)}
+      // THE STRANGE LOOP: on his shell is a picture of him, so this function calls ITSELF to draw it, smaller.
+      // "depth" counts how many pictures deep we are, otherwise it would go on forever.
+      if(has('frame')&&((o.depth||0)<1||has('loop1'))){c.save();c.translate(0,-24);c.rotate(-tilt);oval(0,0,20,22,'#5b3a1e');oval(0,0,17.500,19.500,'#f7dfae');
+        var deepest=has('loop4')?5:has('loop3')?4:has('loop2')?3:has('tiny')?1:0;                                // how many pictures deep he has painted so far
+        if((o.depth||0)<deepest){c.beginPath();c.ellipse(0,0,17.500,19.500,0,0,7);c.clip();c.translate(1.5,17);c.scale(.175,.175);
+          drawTortoise(c,stage,{time:time,depth:(o.depth||0)+1})}
+        c.restore()}
+    }
+    // warts: 7 of them, each leaving at its own stage
+    [[-22,-4,4],[12,-12,5],[26,2,3.500],[-4,3,4],[-30,4,3],[2,-18,3.500],[20,-6,3]].forEach(function(w,k){var g=1-has('wart'+(k+1));if(g&&!(hard&&w[1]<0)){oval(w[0],w[1]+2,w[2]*1.2*g,w[2]*1.2*g,shade);oval(w[0]-.6,w[1]+1.4,w[2]*.8*g,w[2]*.75*g,'#b39a5c')}
+      else if(g){oval(head.x-C.x+24,k*3-6,2.4*g,2.4*g,'#b39a5c')}});
+  })
+  // the flower growing on his shell
+  var sp=has('sprout');if(sp){var s0=at(-8,-46),top={x:s0.x+9+Math.sin(time)*1.5,y:s0.y-15};curve('#5f9a3f',2.4,s0.x,s0.y,s0.x+9,s0.y-2,top.x,top.y);oval(s0.x+12,s0.y-7,5,2.6,'#76b34f',-.5);
+    if(has('flower')){for(i=0;i<6;i++)oval(top.x+Math.cos(i*1.047)*4.6,top.y+Math.sin(i*1.047)*4.6,3,3,'#f3b5cf');oval(top.x,top.y,2.8,2.8,'#f6c63c')}}
+}
+
+  if(hide>.02||!out||up>.3){drawNeckAndHeadOrBody()} else {drawBody();drawNeckAndHead()}
+  function drawNeckAndHeadOrBody(){if(out){drawNeckAndHead();drawBody()}else{drawBody();drawNeckAndHead()}}
+
+  // ---------- near leg, near arm, and what he carries in front ----------
+  leg(34,8,mix(40,2,up),0,skin,15,bs);
+  if(fs){if(up<.5) leg(-30,8,-34-walk,0,skin,14,fs);
+    else{var s1=at(-26,10),rec=has('record'),h1={x:mix(s1.x-10,s1.x-16,rec),y:mix(s1.y+40,s1.y+30,rec)+breathe*.6};
+      if(rec){var R={x:h1.x-1,y:h1.y-6};oval(R.x,R.y,21*rec,21*rec,'#17151a');[17,13.5,10].forEach(function(r){c.beginPath();c.arc(R.x,R.y,r*rec,0,7);c.strokeStyle='#3b3742';c.lineWidth=1;c.stroke()});
+        oval(R.x,R.y,7*rec,7*rec,has('label')?'#e2a03c':'#8a8590');oval(R.x,R.y,1.4,1.4,'#17151a');c.globalAlpha=.25;c.beginPath();c.moveTo(R.x,R.y);c.arc(R.x,R.y,20,-.9,-.5);c.fillStyle='#fff';c.fill();c.globalAlpha=1}
+      var el={x:s1.x+9,y:s1.y+24};line(skin,12,[s1.x+2,s1.y,el.x,el.y,h1.x+6,h1.y+12]);oval(h1.x+2,h1.y+12,7,6.5,skin)}}
+  if(stick>0&&up>.9){oval(handL.x,handL.y,6.5,6.5,shade)}
+  var sf=has('scarf1')*.5+has('scarf2')*.5;
+  if(sf&&hide<.6){var nx=base.x-8,ny=base.y-7;curve('#c9822e',11,nx-9,ny-1,nx+2,ny+7,nx+14,ny-1);var fl=Math.sin(time*1.8)*3;curve('#c9822e',10,nx+12,ny,nx+22,ny+2,nx+16+10*sf,ny+20*sf+fl);
+    if(has('scarf3')){curve('#3f7f78',3,nx-4,ny-3,nx-2,ny+2,nx-3,ny+7);curve('#3f7f78',3,nx+6,ny-3,nx+8,ny+2,nx+6,ny+7);line('#3f7f78',3,[nx+26,ny+9+fl*.5,nx+17,ny+12+fl*.5])}}
+
+  // ---------- humming, and the flies that came back as fireflies ----------
+  if(has('hum')&&hide<.3&&!o.depth){c.font='700 15px Georgia,serif';c.textAlign='center';for(i=0;i<2;i++){var nt=(time*.22+i*.5)%1;c.globalAlpha=Math.sin(nt*Math.PI)*.8;c.fillStyle='#fff4d6';c.fillText(i?'\u266A':'\u266B',head.x+40+nt*14+Math.sin(nt*9+i)*4,head.y+6-nt*30)}c.globalAlpha=1}
+  if(!o.depth)for(i=1;i<4;i++)if(has('fire'+i)){var ff=time*(.5+i*.13)+i*2.2,gx=Math.cos(ff)*(66+i*9)+8,gy=-92+Math.sin(ff*1.6+i)*58,on=.45+.55*Math.sin(time*2+i*2);
+    var gg=c.createRadialGradient(gx,gy,0,gx,gy,13);gg.addColorStop(0,'rgba(255,240,130,'+.8*on+')');gg.addColorStop(1,'rgba(255,240,130,0)');c.fillStyle=gg;c.fillRect(gx-14,gy-14,28,28);oval(gx,gy,1.8,1.8,'#fffbd0')}
+  // ---------- drips and flies, for the ugly years ----------
+  var drip=1-has('drip1')*.4-has('slime2')*.6;for(i=0;i<5;i++)if(drip>i/5){var d=(time*.22+i*.21)%1;c.globalAlpha=1-d;oval(-28+i*14,mix(-14,-26,lump)+d*18,2,3.6,'#a9bd5c');c.globalAlpha=1}
+  for(i=1;i<4;i++)if(!has('fly'+i)){var f=time*(1.6+i*.45)+i*2,fx=Math.cos(f)*(44+i*5),fy=-46+Math.sin(f*1.7)*16;oval(fx-1.6,fy-1.6,2.2,1.2,'rgba(230,235,255,.7)',.6);oval(fx+1.6,fy-1.6,2.2,1.2,'rgba(230,235,255,.7)',-.6);oval(fx,fy,1.6,1.6,'#111')}
+}
+
+// =====================================================================
+// THE WORLD: a murky bog that slowly becomes an open road at sunset
+// =====================================================================
+var $=function(id){return document.getElementById(id)},cv=$('c'),cx=cv.getContext('2d'),W=300,H=270,GROUND=236;
+function drawWorld(stage,time){
+  var s=ease((stage-12)/75),g=cx.createLinearGradient(0,0,0,GROUND);
+  g.addColorStop(0,blend([38,44,44],[86,108,150],s));g.addColorStop(.6,blend([58,64,54],[226,160,132],s));g.addColorStop(1,blend([74,78,60],[250,214,156],s));cx.fillStyle=g;cx.fillRect(0,0,W,H);
+  if(stage>=WHEN.stars)for(var i=0;i<26;i++){cx.globalAlpha=.35+.45*Math.sin(time*1.3+i*2.4);cx.fillStyle='#fff';cx.beginPath();cx.arc((i*71+13)%W,(i*47+9)%105,i%4?.7:1.2,0,7);cx.fill()}cx.globalAlpha=1;
+  cx.fillStyle=blend([78,82,66],[255,232,176],s);cx.beginPath();cx.arc(232,mix(190,150,s),mix(10,24,s),0,7);cx.fill();
+  cx.fillStyle=blend([52,58,46],[150,132,120],s);cx.beginPath();cx.ellipse(50,GROUND,120,48,0,0,7);cx.ellipse(250,GROUND+4,130,36,0,0,7);cx.fill();
+  cx.fillStyle=blend([44,46,32],[132,138,84],s);cx.fillRect(0,GROUND-12,W,60);
+  cx.fillStyle=blend([52,52,36],[206,174,124],s);cx.beginPath();cx.moveTo(0,GROUND-5);cx.quadraticCurveTo(150,GROUND-9,W,GROUND-4);cx.lineTo(W,GROUND+18);cx.quadraticCurveTo(150,GROUND+14,0,GROUND+20);cx.fill();   // the road
+  // Milestone: how far is left? In the old puzzle you go half the way, then half of what's left, then half again... and never quite arrive.
+  var left=stage<50?'1':stage<75?'1/2':stage<88?'1/4':stage<94?'1/8':stage<97?'1/16':stage<99?'1/32':stage<100?'1/64':'∞';
+  if(stage>=24){cx.fillStyle='#8d8a82';cx.beginPath();cx.moveTo(262,GROUND-6);cx.lineTo(262,GROUND-28);cx.quadraticCurveTo(275,GROUND-40,288,GROUND-28);cx.lineTo(288,GROUND-6);cx.fill();
+    cx.fillStyle='#35322c';cx.font='700 9px Georgia,serif';cx.textAlign='center';cx.fillText(left,275,GROUND-18)}}
+
+// =====================================================================
+// RUN IT
+// =====================================================================
+var stage=+(new URLSearchParams(location.search).get('stage')||100),paused=false,hide=0,hideUntil=0,say='',sayUntil=0,growing=false,growAt=1,last=0;
+function show(){$('stage').value=stage;$('num').textContent='stage '+stage+' of 100';$('news').textContent=LIFE[stage-1][1]}
+function sizeAt(s){return mix(.62,.98,ease((s-1)/75))}
+function frame(now){
+  requestAnimationFrame(frame);var time=now/1000,dt=Math.min(.05,time-last);last=time;
+  if(growing){growAt+=dt*2.2;var n=Math.min(100,Math.floor(growAt));if(n!=stage){stage=n;show()}if(n>=100)stopGrowing()}
+  var want=paused||now<hideUntil?(stage>=WHEN.head?1:0):0;hide+=(want-hide)*Math.min(1,dt*(want?9:1.6));                // he hides fast and comes out slowly
+  var zoom=mix(2,1,ease((stage-1)/55));                              // the camera starts close up and backs away as he grows
+  cx.setTransform(3*zoom,0,0,3*zoom,3*(148-148*zoom),3*(GROUND+12-(GROUND+12)*zoom));drawWorld(stage,time);
+  var z=sizeAt(stage);cx.save();cx.translate(148,GROUND+4);cx.scale(z,z);drawTortoise(cx,stage,{time:time,hide:hide,blink:time%5.3<.18,talk:now<sayUntil&&hide<.3});cx.restore();cx.setTransform(3,0,0,3,0,0);
+  if(now<sayUntil) bubble(say,z*zoom,ease((stage-58)/8))}
+function bubble(text,size,standing){
+  cx.font='600 9.5px system-ui,sans-serif';cx.textAlign='center';
+  var max=mix(190,112,standing),lines=[''],wide=0;                                            // split into lines that fit
+  text.split(' ').forEach(function(w){var t=lines[lines.length-1]+(lines[lines.length-1]?' ':'')+w;if(cx.measureText(t).width>max)lines.push(w);else lines[lines.length-1]=t});
+  lines.forEach(function(l){wide=Math.max(wide,cx.measureText(l).width)});
+  var w=wide+18,h=lines.length*12+9,x,y;
+  if(standing>.5){x=Math.min(W-w/2-5,172+w/2);y=Math.max(6,40-h/2)}                            // beside his head
+  else{x=clamp(140,w/2+4,W-w/2-4);y=Math.max(5,GROUND-80*size-h)}                             // above him
+  cx.fillStyle='#fff';cx.beginPath();cx.roundRect?cx.roundRect(x-w/2,y,w,h,9):cx.rect(x-w/2,y,w,h);cx.fill();
+  cx.beginPath();if(standing>.5){cx.moveTo(x-w/2+9,y+h-9);cx.lineTo(x-w/2-7,y+h+3);cx.lineTo(x-w/2+18,y+h-1)}else{cx.moveTo(x-12,y+h-1);cx.lineTo(x-14,y+h+8);cx.lineTo(x,y+h-1)}cx.fill();
+  cx.fillStyle='#2a2118';lines.forEach(function(l,i){cx.fillText(l,x,y+14.5+i*12)})}
+function stopGrowing(){growing=false;$('play').textContent='Watch him grow';$('play').className=''}
+$('stage').oninput=function(){stopGrowing();stage=+this.value;queue=[];proof=0;show()};
+$('play').onclick=function(){if(growing)return stopGrowing();if(stage>=100)stage=1;growing=true;growAt=stage;show();this.textContent='Stop';this.className='on'};
+$('pause').onclick=function(){paused=!paused;this.textContent=paused?'Turn the ad blocker back on':'Pause the ad blocker';this.className=paused?'on':''};
+var taps=0;cv.onclick=function(){taps++;var now=performance.now();
+  if(paused){say='Wake me when there are ads.';sayUntil=now+2600;return}
+  if(taps%9==0&&!queue.length&&!proof&&stage>=WHEN.head){hideUntil=now+1100;say='Do you mind?';sayUntil=now+2600;return}                         // poke him too much and he hides
+  if(proof&&now>proofUntil){proof=0;speak('You gave up on the proof. So did Achilles.');return}       // left him waiting too long
+  if(proof){speak(nextProofLine());return}
+  if(queue.length){speak(queue.shift());return}                                               // in the middle of a longer bit
+  var choices=[];LINES.forEach(function(g,i){if(stage<=g.upTo&&(g.from?stage>=g.from:!i||stage>LINES[i-1].upTo))choices=choices.concat(g.say)});
+  var remember=Math.min(12,Math.floor(choices.length*.6));while(recent.length>remember)recent.shift();   // always leave him something to say
+  choices=choices.filter(function(l){return recent.indexOf(l)<0});                            // don't repeat anything he said lately
+  var pick=choices[Math.floor(Math.random()*choices.length)];recent.push(pick);
+  if(pick=='@proof'){recent.push(pick);speak(nextProofLine())}else if(Array.isArray(pick)){queue=pick.slice(1);speak(pick[0])}else speak(pick)};
+var queue=[],recent=[],proofUntil=0;
+function speak(text){say=text;sayUntil=performance.now()+1800+say.length*55;proofUntil=sayUntil+9000}     // longer lines stay up longer
+show();requestAnimationFrame(frame);
+</script></body></html>

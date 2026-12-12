@@ -1,0 +1,26 @@
+# Ad-SDK domains common in free mobile games. Whole-domain blocks (subdomains included).
+# Review before use; if a game breaks, add the domain to whitelist.txt.
+applovin.com
+applvn.com
+vungle.com
+adcolony.com
+chartboost.com
+mopub.com
+inmobi.com
+tapjoy.com
+fyber.com
+startappservice.com
+supersonicads.com
+ironsource.mobi
+ironbeast.io
+smaato.net
+adnxs.com
+pagead2.googlesyndication.com
+googleads.g.doubleclick.net
+doubleclick.net
+media.admob.com
+# Unity ad endpoints only (unity3d.com itself must stay unblocked)
+unityads.unity3d.com
+auction.unityads.unity3d.com
+config.unityads.unity3d.com
+webview.unityads.unity3d.com

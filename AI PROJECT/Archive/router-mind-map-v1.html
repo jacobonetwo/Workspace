@@ -1,0 +1,216 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Router mind map</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#12131a;color:#ecebf2;font:15px/1.6 "Segoe UI",system-ui,sans-serif;overflow-x:hidden}
+.wrap{max-width:1400px;margin:0 auto;padding:18px 20px 40px}
+.top{display:flex;align-items:baseline;gap:14px;flex-wrap:wrap}
+h1{font-size:21px;font-weight:500;margin:0}
+.hint{color:#8e8d9c;font-size:13px}
+svg{width:100%;height:auto;display:block;touch-action:none;user-select:none}
+.bub{cursor:grab}
+.bub:active{cursor:grabbing}
+.bub circle.main{transition:stroke-width .15s}
+.bub:hover circle.main{stroke-width:3}
+.bub.sel circle.main{stroke-width:4}
+.link{fill:none;stroke-width:2}
+#panel{background:#1c1d26;border:1px solid #2c2d3a;border-radius:14px;padding:18px 22px;margin-top:4px}
+#panel h2{font-size:18px;font-weight:500;margin:0 0 6px;display:flex;align-items:center;gap:10px}
+#panel .tag{font-size:12px;padding:2px 10px;border-radius:8px;background:#2a2650;color:#c9c4ff;font-weight:400}
+#panel ul{margin:6px 0 0;padding-left:20px}
+#panel li{margin:3px 0;color:#d3d2dd}
+#panel .you{background:#15263d;border-left:3px solid #4a90e2;border-radius:0;padding:8px 14px;margin:8px 0 10px;color:#dce9fb}
+#panel .you b,#panel .more{font-size:12px;color:#8fb8ea;font-weight:500;display:block;margin-bottom:2px}
+#panel .more{color:#9a99a8;margin-top:10px}
+.tabs{display:flex;flex-wrap:wrap;gap:6px;margin:12px 0 10px}
+.tabs button{font:inherit;font-size:13px;color:#cfcedb;background:transparent;border:1px solid #3a3b4a;border-radius:8px;padding:4px 12px;cursor:pointer}
+.tabs button.on{background:#0f3a2e;border-color:#3fd3a3;color:#bff0dc}
+.fpath{font-family:Consolas,monospace;font-size:13px;color:#ffd79a}
+.fabout{margin:4px 0 8px;color:#c9c8d4}
+#panel pre{background:#0d0e14;border:1px solid #2a2b36;border-radius:10px;padding:14px 16px;overflow-x:auto;font:13px/1.55 Consolas,"Cascadia Mono",monospace;color:#e6e6ef;margin:0}
+#panel pre .c{color:#7d8aa3}
+#panel pre .w{color:#f0a43a}
+#panel code{background:#2a2b36;padding:1px 6px;border-radius:5px;font-size:13px;color:#ffd79a}
+@keyframes drift{0%,100%{transform:translateY(0)}50%{transform:translateY(-4px)}}
+@media (prefers-reduced-motion:no-preference){.float{animation:drift 5s ease-in-out infinite}}
+</style>
+</head>
+<body>
+<div class="wrap">
+<div class="top"><h1>Router mind map</h1><span class="hint">Click a bubble to read about it. Drag bubbles to rearrange them.</span></div>
+<svg id="map" viewBox="0 0 1400 1100">
+<defs>
+<radialGradient id="gLearn" cx="35%" cy="30%"><stop offset="0%" stop-color="#2b6cb0"/><stop offset="100%" stop-color="#0d2c4f"/></radialGradient>
+<radialGradient id="gLearnSub" cx="35%" cy="30%"><stop offset="0%" stop-color="#22466e"/><stop offset="100%" stop-color="#111f33"/></radialGradient>
+<radialGradient id="gOW" cx="35%" cy="30%"><stop offset="0%" stop-color="#9b3470"/><stop offset="100%" stop-color="#3d1029"/></radialGradient>
+<radialGradient id="gOWSub" cx="35%" cy="30%"><stop offset="0%" stop-color="#5a2346"/><stop offset="100%" stop-color="#25101e"/></radialGradient>
+<radialGradient id="gRouter" cx="35%" cy="30%"><stop offset="0%" stop-color="#4b4596"/><stop offset="100%" stop-color="#231f4a"/></radialGradient>
+<radialGradient id="gProj" cx="35%" cy="30%"><stop offset="0%" stop-color="#1f8a68"/><stop offset="100%" stop-color="#0b3a2c"/></radialGradient>
+<radialGradient id="gSub" cx="35%" cy="30%"><stop offset="0%" stop-color="#3a3b4c"/><stop offset="100%" stop-color="#20212b"/></radialGradient>
+<radialGradient id="gTodo" cx="35%" cy="30%"><stop offset="0%" stop-color="#7a5418"/><stop offset="100%" stop-color="#3a2608"/></radialGradient>
+</defs>
+<g id="links"></g><g id="bubbles"></g>
+</svg>
+<div id="panel"></div>
+</div>
+<script>
+/* ---------- The map data. Add a bubble by adding an entry here. ---------- */
+const NODES=[
+{id:"router",parent:null,x:650,y:550,r:105,fill:"url(#gRouter)",stroke:"#8f87ee",label:["Netgear","WNR1000 v2","router"],tag:"The hardware",
+ info:["A cheap Netgear home Wi-Fi router from around 2010, at <code>192.168.2.1</code>.",
+ "4 MB flash (about 384 KB free for our files) and 32 MB RAM (about 14 MB free).",
+ "A MIPS processor (see Key terms) and OpenWrt software (see the pink bubble)."]},
+{id:"learn",parent:"router",x:370,y:550,r:80,fill:"url(#gLearn)",stroke:"#5aa2f0",label:["What is a","router?"],tag:"The basics",
+ info:["Connects your devices to each other and to the internet.",
+ "Your Netgear box is three gadgets in one: a router (directs traffic), a switch (the cable sockets) and a Wi-Fi access point (the radio).",
+ "Data travels in small pieces called packets. The router reads the address on each one and sends it the right way."]},
+{id:"wifi",parent:"learn",a:120,R:240,fill:"url(#gLearnSub)",stroke:"#3f6f9f",label:["What is","Wi-Fi?"],tag:"Radio",
+ info:["Data sent as radio waves instead of through a cable.",
+ "Yours uses the 2.4 GHz band, shared by everyone on the same channel, taking turns very fast.",
+ "The Wi-Fi password turns on WPA2, which scrambles the signal so outsiders can't read it or join."]},
+{id:"ip",parent:"learn",a:150,R:240,fill:"url(#gLearnSub)",stroke:"#3f6f9f",label:["IP","address"],tag:"Every device's number",
+ info:["A device's number on the network, so messages reach the right device.",
+ "Like RC cars on one frequency: every device hears the same radio channel, and the IP address is the name tag that tells only the right one to respond.",
+ "Your router is <code>192.168.2.1</code>; devices get numbers like <code>192.168.2.100</code>. These private numbers only mean something inside your house."]},
+{id:"dhcp",parent:"learn",a:180,R:240,fill:"url(#gLearnSub)",stroke:"#3f6f9f",label:["DHCP"],tag:"The handout desk",
+ info:["How the router hands out IP addresses to devices when they join.",
+ "It also tells each device which way leads to the internet and where to look up names. That's why the ad blocker covers every phone automatically.",
+ "Addresses are loaned for a while (a lease) and renewed."]},
+{id:"dns",parent:"learn",a:210,R:240,fill:"url(#gLearnSub)",stroke:"#3f6f9f",label:["DNS and","dnsmasq"],tag:"The phone book",
+ info:["DNS turns names like <code>google.com</code> into number addresses.",
+ "On your router, a small program called dnsmasq does this, and handles DHCP too.",
+ "If dnsmasq doesn't know a name, it asks a bigger DNS server on the internet and remembers the answer for a while."]},
+{id:"net",parent:"learn",a:240,R:240,fill:"url(#gLearnSub)",stroke:"#3f6f9f",label:["How do we","reach the","internet?"],tag:"Getting out of the house",
+ info:["Your internet company gives the house one public IP address.",
+ "All your devices share it. The router tracks who asked for what (NAT), like a front desk sorting parcels for one apartment building.",
+ "Packets hop router to router across the world to the website and back, often in under a tenth of a second."]},
+{id:"terms",parent:"router",x:650,y:250,r:62,fill:"url(#gSub)",stroke:"#9a9bb3",label:["Key","terms"],tag:"Words you'll keep seeing",
+ info:["Names that show up all over this project. DNS and dnsmasq are in the blue branch, OpenWrt in the pink one."]},
+{id:"mips",parent:"terms",a:220,R:170,label:["MIPS"],tag:"The router's brain",
+ info:["The type of processor inside your router. Your PC uses a different type, x86.",
+ "They speak different machine languages, so a program built for your PC won't run on the router.",
+ "Scripts like the ad blocker's work anywhere, but big programs like Doom must be rebuilt (compiled) for MIPS."]},
+{id:"ssh",parent:"terms",a:320,R:170,label:["SSH"],tag:"Secure remote control",
+ info:["Secure Shell: log into another computer and type commands on it, with everything encrypted.",
+ "<code>ssh router</code> on your PC opens a command line on the router.",
+ "Your login uses a key pair instead of a password: the router holds the public half, your PC keeps the private half.",
+ "The router's SSH is old, so your PC's settings allow older encryption for this one device."]},
+{id:"ow",parent:"router",x:600,y:840,r:76,fill:"url(#gOW)",stroke:"#e070a8",label:["OpenWrt","Linux on the","router"],tag:"The software",
+ info:["OpenWrt (Open Wireless Router) is free replacement software (firmware) that turns a router into a tiny Linux computer.",
+ "Made by volunteers, it runs on thousands of router models. Yours has version 14.07 \"Barrier Breaker\" from 2014.",
+ "Without it, none of the projects would be possible: Netgear's own software only lets you change settings."]},
+{id:"fw",parent:"ow",a:180,R:190,fill:"url(#gOWSub)",stroke:"#9a4b78",label:["What is","firmware?"],tag:"Built-in software",
+ info:["The software stored inside a device that makes it work, kept in its flash chip.",
+ "Netgear's original firmware is locked: menus and settings only.",
+ "\"Flashing\" means replacing it with different firmware, like OpenWrt."]},
+{id:"linux",parent:"ow",a:142,R:190,fill:"url(#gOWSub)",stroke:"#9a4b78",label:["What is","Linux?"],tag:"The operating system",
+ info:["A free operating system, like Windows but open for anyone to use and change.",
+ "It runs most of the internet's servers, every Android phone, smart TVs and millions of routers.",
+ "OpenWrt is a tiny Linux trimmed to fit in a few megabytes, with BusyBox squeezing hundreds of commands into one small program."]},
+{id:"flash",parent:"ow",a:105,R:190,fill:"url(#gOWSub)",stroke:"#9a4b78",label:["How it gets","installed"],tag:"Flashing",
+ info:["Download the OpenWrt file made for your exact model (here, the WNR1000 v2).",
+ "Upload it through the router's own firmware-update page, then wait while it rewrites the flash. Never unplug during this.",
+ "The wrong file or a power cut can \"brick\" a router (leave it unable to start)."]},
+{id:"unlock",parent:"ow",a:67,R:190,fill:"url(#gOWSub)",stroke:"#9a4b78",label:["What it","unlocks"],tag:"Your toolbox",
+ info:["SSH access, startup scripts in <code>/etc/init.d</code>, and a web server (uhttpd) for your pages.",
+ "<code>uci</code> to change settings, like the Wi-Fi password, and <code>opkg</code> to install extra packages if they fit."]},
+{id:"owlim",parent:"ow",a:30,R:190,fill:"url(#gOWSub)",stroke:"#9a4b78",label:["Limits on","yours"],tag:"Old and tiny",
+ info:["Too small for newer OpenWrt versions, so yours is stuck on the 2014 one.",
+ "No more security updates, so keep it for projects inside your house rather than facing the open internet."]},
+{id:"p1",parent:"router",x:950,y:550,r:82,fill:"url(#gProj)",stroke:"#3fd3a3",label:["Project 1","Ad blocker"],tag:"Built and running",
+ info:["Blocks ads for every device on your Wi-Fi, mainly pop-up ads in free iPhone games.",
+ "Nothing to install on your phones. It all happens in the router.",
+ "Files on your PC live in <code>AI PROJECT\\01 - Ad Blocker</code>."]},
+{id:"how",parent:"p1",a:-105,label:["How it","works"],tag:"The big idea",
+ info:["Before loading anything, a phone asks the router (dnsmasq) where a name like <code>ads.applovin.com</code> lives.",
+ "If the name is on the block list, the router answers <code>0.0.0.0</code>, which means nowhere, and the ad never loads.",
+ "One rule for <code>applovin.com</code> also covers every sub-name like <code>cdn.applovin.com</code>."]},
+{id:"list",parent:"p1",a:-75,label:["The block","list"],tag:"3,559 rules",
+ info:["Built on your PC by <code>build_blocklist.py</code> from a hand-made mobile ad list plus Peter Lowe's blocklist.",
+ "An allow list protects Apple, iCloud, Netflix, YouTube and Hulu from being blocked.",
+ "116 KB as text, squashed to 24 KB with gzip for the router."]},
+{id:"deploy",parent:"p1",a:-45,label:["Getting it on","the router"],tag:"Copying files",
+ info:["Files are streamed over SSH with <code>cat</code>, since the router has no file-transfer program.",
+ "Each copy is checked with an md5 fingerprint on both ends.",
+ "A full config backup was taken first (<code>Router Backups</code>)."]},
+{id:"mem",parent:"p1",a:-15,label:["Flash vs","RAM"],tag:"Where things live",
+ info:["Flash keeps files through a power cut but is tiny: the squashed list, scripts and pages.",
+ "RAM is bigger but wiped at every reboot: the unpacked list and today's counts."]},
+{id:"boot",parent:"p1",a:15,label:["Starting at","boot"],tag:"Startup script",
+ info:["Runs early at every boot, before dnsmasq starts.",
+ "Unzips the list into RAM, tests it (a broken list is dropped so the internet keeps working), then starts the counter.",
+ "Your PC isn't needed at all."]},
+{id:"dash",parent:"p1",a:45,label:["Dashboard","and pause"],tag:"192.168.2.1/adblock.html",
+ info:["A counter reads dnsmasq's log every 10 seconds and tallies blocks per day, device and ad company.",
+ "The page shows ads blocked today, a 30-day graph, per-device totals and top blocked domains.",
+ "Pause moves the list aside so ads come back; Resume puts it back."]},
+{id:"code",parent:"p1",a:75,r:64,fill:"url(#gProj)",stroke:"#3fd3a3",label:["The","code"],tag:"What's on the router",
+ info:["Pick a file below. These are the PC copies, checked against the router by md5 when installed."],
+ files:[
+ {name:"Block list",path:"/etc/adblock.conf.gz",
+  about:"Not really code: 3,559 lines like these. Each tells dnsmasq to answer 0.0.0.0 (nowhere) for that name and everything ending in it. This is the whole ad blocker; the other files are support.",
+  code:"address=/applovin.com/0.0.0.0\naddress=/chartboost.com/0.0.0.0\naddress=/doubleclick.net/0.0.0.0\naddress=/inmobi.com/0.0.0.0\n<span class=c># ...3,555 more lines</span>"},
+ {name:"Startup script",path:"/etc/init.d/adblock",
+  about:"Runs at every boot. Number 19 means it runs before dnsmasq (number 60), so the list is ready when dnsmasq starts.",
+  code:"START=19                          <span class=c># run early in boot</span>\nCONF=/tmp/dnsmasq.d/adblock.conf  <span class=c># /tmp is RAM</span>\n\nstart() {\n  mkdir -p /tmp/dnsmasq.d\n  <span class=c># tell dnsmasq to log every lookup (the counter reads this)</span>\n  printf 'log-queries\\nlog-facility=/tmp/dnsmasq.log\\n' &gt; /tmp/dnsmasq.d/adblock-log.conf\n  if [ -f /etc/adblock.conf.gz ]; then\n    zcat /etc/adblock.conf.gz &gt; $CONF   <span class=c># unzip list: flash -&gt; RAM</span>\n    <span class=c># safety net: a broken list gets deleted so the internet keeps working</span>\n    dnsmasq --test --conf-dir=/tmp/dnsmasq.d 2&gt;&amp;1 | grep -q 'syntax check OK' || rm -f $CONF\n  fi\n  ( /usr/bin/adblockd &gt;/dev/null 2&gt;&amp;1 &amp; )   <span class=c># start the counter</span>\n}\n\nstop() {\n  [ -f /tmp/adblockd.pid ] &amp;&amp; kill \"$(cat /tmp/adblockd.pid)\" 2&gt;/dev/null\n  rm -f /tmp/adblockd.pid $CONF /tmp/dnsmasq.d/adblock-log.conf\n}"},
+ {name:"Counter",path:"/usr/bin/adblockd",
+  about:"A loop that never stops. Every 10 seconds it grabs dnsmasq's log, counts the blocks with awk, and writes stats.json for the dashboard. Note: the two lines marked NOT ON ROUTER YET only exist on your PC.",
+  code:"LOG=/tmp/dnsmasq.log\nD=/tmp/adblock\n<span class=w># NOT ON ROUTER YET: restore 30-day history from flash after a reboot</span>\n[ -f $D/hist ] || { [ -f /etc/adblock-hist ] &amp;&amp; cp /etc/adblock-hist $D/hist; }\n\nwhile true; do\n  DAY=$(date +%F)\n  <span class=c># new day: save yesterday's total, keep 30 days, reset daily tables</span>\n  if [ \"$SDAY\" != \"$DAY\" ]; then\n    echo \"$SDAY $TODAY\" &gt;&gt; $D/hist\n    tail -n 30 $D/hist &gt; $D/hist.t &amp;&amp; mv $D/hist.t $D/hist\n    cp $D/hist /etc/adblock-hist   <span class=w># NOT ON ROUTER YET: one tiny flash write per day</span>\n    : &gt; $D/dom; : &gt; $D/dev; TODAY=0\n  fi\n  <span class=c># grab the log and empty it, so it never fills the RAM</span>\n  cp $LOG $D/chunk &amp;&amp; : &gt; $LOG\n  awk '\n    $5==\"query[A]\" {cl[$6]=$8}          <span class=c># remember WHO asked for each name</span>\n    $5==\"config\" &amp;&amp; $8==\"0.0.0.0\" {     <span class=c># a name got answered 0.0.0.0 = BLOCKED</span>\n      n++; dom[$6]++; dev[cl[$6]]++     <span class=c># +1 today, +1 that company, +1 that device</span>\n    }' $D/chunk\n  write_json \"$DAY\" \"$TODAY\"   <span class=c># -&gt; stats.json (device names come from /tmp/dhcp.leases = DHCP!)</span>\n  sleep 10\ndone"},
+ {name:"Dashboard helper",path:"/www/cgi-bin/adblock",
+  about:"When the dashboard needs data it visits 192.168.2.1/cgi-bin/adblock and this answers. Pause doesn't delete anything: it moves the list aside and restarts dnsmasq.",
+  code:"CONF=/tmp/dnsmasq.d/adblock.conf\nKEEP=/tmp/adblock/paused.conf\ncase \"$QUERY_STRING\" in\naction=pause)    <span class=c># move the list aside -&gt; ads come back</span>\n  mv $CONF $KEEP; /etc/init.d/dnsmasq restart ;;\naction=resume)   <span class=c># put it back -&gt; blocking again</span>\n  mv $KEEP $CONF; /etc/init.d/dnsmasq restart ;;\nesac\necho \"Content-Type: application/json\"   <span class=c># \"I'm sending data, not a page\"</span>\necho\nP=true; [ -f $CONF ] &amp;&amp; P=false\n<span class=c># send the stats, with the live paused / not-paused state</span>\nsed \"s/\\\"paused\\\":[a-z]*/\\\"paused\\\":$P/\" /tmp/adblock/stats.json"},
+ {name:"Dashboard page",path:"/www/adblock.html",
+  about:"Ordinary HTML and JavaScript that runs on your phone, not the router. Every 5 seconds it asks the helper for data and redraws the numbers and graph.",
+  code:"<span class=c>// the heart of it, simplified</span>\nasync function refresh() {\n  const r = await fetch('/cgi-bin/adblock?action=stats');\n  const s = await r.json();\n  bigNumber.textContent = s.today;      <span class=c>// \"Ads blocked today\"</span>\n  drawGraph(s.hist);                    <span class=c>// 30-day bars</span>\n  showDevices(s.dev); showTop(s.top);\n}\nsetInterval(refresh, 5000);"},
+ {name:"How it connects",path:"the whole system",
+  about:"Follow the arrows: boot sets things up, dnsmasq does the blocking, and the rest just counts and shows it.",
+  code:"boot -&gt; startup script -&gt; list into RAM -&gt; dnsmasq blocks -&gt; writes log\n                                                              |\n                                                              v\nphone dashboard &lt;- helper script &lt;- stats.json &lt;- counter (every 10 s)"}
+ ]},
+{id:"todo",parent:"p1",a:105,fill:"url(#gTodo)",stroke:"#f0a43a",label:["Limits and","to-do"],tag:"Not done yet",
+ info:["Can't block YouTube or Hulu ads, because they come from the same servers as the videos.",
+ "Apps with their own address lookup can sneak around it.",
+ "To do: keep the 30-day history through reboots (written, not yet on the router).",
+ "To do: a real unplug-and-replug test.",
+ "Later ideas: missed-ads checker, LED blink per ad, weekly list updates, Router pet."]}
+];
+/* ------------------------------------------------------------------------ */
+const NS="http://www.w3.org/2000/svg",svg=document.getElementById("map"),LG=document.getElementById("links"),BG=document.getElementById("bubbles");
+const byId={};NODES.forEach(n=>byId[n.id]=n);
+NODES.forEach(n=>{if(n.a!=null){const p=byId[n.parent],R=n.R||270,t=n.a*Math.PI/180;n.x=p.x+R*Math.cos(t);n.y=p.y+R*Math.sin(t);n.r=n.r||58;n.fill=n.fill||"url(#gSub)";n.stroke=n.stroke||"#6e6f86"}});
+function mk(t,a,p){const e=document.createElementNS(NS,t);for(const k in a)e.setAttribute(k,a[k]);p.appendChild(e);return e}
+NODES.forEach((n,i)=>{
+ if(n.parent){n.line=mk("path",{class:"link",stroke:n.parent=="router"?"#5d56b8":n.parent=="learn"?"#2f5f92":n.parent=="ow"?"#8a3a66":n.parent=="terms"?"#6e6f86":"#2e6f5a"},LG)}
+ const outer=mk("g",{class:"float"},BG);outer.style.animationDelay=(-i*0.7)+"s";
+ const g=mk("g",{class:"bub",tabindex:0},outer);n.g=g;
+ mk("circle",{r:n.r+10,fill:n.stroke,opacity:.08},g);
+ mk("circle",{class:"main",r:n.r,fill:n.fill,stroke:n.stroke,"stroke-width":1.5},g);
+ const fs=n.r>90?20:n.r>70?18:14,lh=fs*1.25,start=-(n.label.length-1)*lh/2;
+ n.label.forEach((s,j)=>{const t=mk("text",{y:start+j*lh,"text-anchor":"middle","dominant-baseline":"central","font-size":fs,fill:"#f3f2fa","font-weight":j==0&&n.label.length>1&&n.r<=90?500:500},g);t.textContent=s});
+ g.addEventListener("pointerdown",e=>startDrag(e,n));
+ g.addEventListener("keydown",e=>{if(e.key=="Enter")select(n)});
+});
+function place(){NODES.forEach(n=>{n.g.setAttribute("transform",`translate(${n.x},${n.y})`);
+ if(n.line){const p=byId[n.parent],mx=(p.x+n.x)/2,my=(p.y+n.y)/2,dx=n.x-p.x,dy=n.y-p.y;
+  n.line.setAttribute("d",`M${p.x} ${p.y}Q${mx-dy*.12} ${my+dx*.12} ${n.x} ${n.y}`)}})}
+place();
+let drag=null;
+function pt(e){const p=svg.createSVGPoint();p.x=e.clientX;p.y=e.clientY;return p.matrixTransform(svg.getScreenCTM().inverse())}
+function startDrag(e,n){const p=pt(e);drag={n,dx:n.x-p.x,dy:n.y-p.y,moved:0,sx:p.x,sy:p.y};svg.setPointerCapture(e.pointerId)}
+svg.addEventListener("pointermove",e=>{if(!drag)return;const p=pt(e);drag.moved=Math.max(drag.moved,Math.hypot(p.x-drag.sx,p.y-drag.sy));
+ drag.n.x=Math.max(drag.n.r,Math.min(1400-drag.n.r,p.x+drag.dx));drag.n.y=Math.max(drag.n.r,Math.min(1100-drag.n.r,p.y+drag.dy));place()});
+svg.addEventListener("pointerup",()=>{if(drag&&drag.moved<5)select(drag.n);drag=null});
+function select(n){NODES.forEach(o=>o.g.classList.toggle("sel",o===n));
+ const P=document.getElementById("panel");
+ P.innerHTML=`<h2>${n.label.join(" ")}<span class="tag">${n.tag}</span></h2>${n.you?`<div class="you"><b>Your answer</b>${n.you}</div><span class="more">More detail</span>`:""}<ul>${n.info.map(s=>"<li>"+s+"</li>").join("")}</ul>`;
+ if(n.files){const tabs=document.createElement("div");tabs.className="tabs";const box=document.createElement("div");P.append(tabs,box);
+  const show=i=>{const f=n.files[i];[...tabs.children].forEach((b,j)=>b.classList.toggle("on",i==j));
+   box.innerHTML=`<div class="fpath">${f.path}</div><p class="fabout">${f.about}</p><pre>${f.code}</pre>`};
+  n.files.forEach((f,i)=>{const b=document.createElement("button");b.textContent=f.name;b.onclick=()=>show(i);tabs.appendChild(b)});show(0)}}
+select(byId.p1);
+</script>
+</body>
+</html>

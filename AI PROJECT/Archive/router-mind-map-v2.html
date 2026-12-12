@@ -1,0 +1,547 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1">
+<title>Router mind map</title>
+<style>
+:root{--bg:#06070d;--glass:rgba(18,20,36,.62);--line:rgba(255,255,255,.08);--text:#eef0ff;--muted:#9097b8;--acc:#8b7cff}
+*{box-sizing:border-box}
+html,body{margin:0;height:100%;overflow:hidden;background:var(--bg);color:var(--text);font-family:"Segoe UI Variable Text","Segoe UI",Inter,system-ui,-apple-system,sans-serif;-webkit-font-smoothing:antialiased}
+button{font:inherit;color:inherit}
+.bg{position:fixed;inset:0;overflow:hidden;background:radial-gradient(1100px 760px at 28% 18%,#131838 0%,transparent 62%),radial-gradient(900px 700px at 82% 86%,#0c2629 0%,transparent 60%),var(--bg)}
+.blob{position:absolute;border-radius:50%;filter:blur(100px);animation:drift 24s ease-in-out infinite alternate}
+.b1{width:560px;height:560px;background:#5040ff;left:-160px;top:-120px;opacity:.32}
+.b2{width:620px;height:620px;background:#00b89c;right:-200px;bottom:-200px;opacity:.22;animation-duration:30s}
+.b3{width:420px;height:420px;background:#ff3f9a;left:42%;top:58%;opacity:.13;animation-duration:36s}
+@keyframes drift{to{transform:translate(90px,70px) scale(1.18)}}
+.grain{position:fixed;inset:0;pointer-events:none;opacity:.05;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence baseFrequency='.9' numOctaves='2'/%3E%3C/filter%3E%3Crect width='160' height='160' filter='url(%23n)'/%3E%3C/svg%3E")}
+#stage{position:fixed;inset:0;width:100%;height:100%;touch-action:none;cursor:grab;display:block}
+#stage.panning{cursor:grabbing}
+.node{cursor:pointer;outline:none}
+.node text{pointer-events:none;user-select:none}
+.glass{background:var(--glass);border:1px solid var(--line);backdrop-filter:blur(18px) saturate(140%);-webkit-backdrop-filter:blur(18px) saturate(140%)}
+
+.top{position:fixed;top:16px;left:16px;right:16px;display:flex;gap:10px;align-items:center;pointer-events:none;z-index:5}
+.top>*{pointer-events:auto}
+.brand{display:flex;align-items:center;gap:12px;padding:8px 18px 8px 8px;border-radius:18px;height:52px}
+.logo{width:36px;height:36px;border-radius:12px;background:linear-gradient(135deg,#8b7cff 0%,#4fb3ff 50%,#3ee6a8 100%);display:grid;place-items:center;font-size:18px;box-shadow:0 0 28px rgba(139,124,255,.45),inset 0 1px 0 rgba(255,255,255,.4)}
+.brand h1{font-size:15px;margin:0;font-weight:650;letter-spacing:.1px;line-height:1.2}
+.brand p{margin:0;font-size:12px;color:var(--muted);white-space:nowrap}
+.search{position:relative;flex:0 1 360px;margin-left:auto}
+.search input{width:100%;height:52px;padding:0 54px 0 44px;border-radius:18px;color:var(--text);font-size:14px;outline:none;transition:border-color .2s,box-shadow .2s}
+.search input::placeholder{color:#7d84a6}
+.search input:focus{border-color:rgba(139,124,255,.55);box-shadow:0 0 0 4px rgba(139,124,255,.14)}
+.search>svg{position:absolute;left:16px;top:17px;opacity:.6;z-index:1;pointer-events:none}
+.search kbd{position:absolute;right:14px;top:15px;font:12px/20px inherit;padding:0 7px;border-radius:7px;border:1px solid var(--line);color:var(--muted);background:rgba(255,255,255,.04)}
+.results{position:absolute;top:60px;left:0;right:0;border-radius:16px;padding:6px;display:none;max-height:360px;overflow:auto;background:rgba(14,16,30,.92)}
+.results.show{display:block;animation:pop .18s ease-out}
+@keyframes pop{from{opacity:0;transform:translateY(-6px) scale(.98)}}
+.res{display:flex;gap:12px;align-items:center;padding:9px 10px;border-radius:12px;cursor:pointer}
+.res.on,.res:hover{background:rgba(255,255,255,.07)}
+.res .ri{width:32px;height:32px;border-radius:50%;display:grid;place-items:center;font-size:15px;flex:none}
+.res b{font-weight:600;font-size:14px;display:block}.res span{font-size:12px;color:var(--muted)}
+.res.none{color:var(--muted);font-size:13px;cursor:default;padding:12px}
+.progress{display:flex;align-items:center;gap:10px;padding:0 16px 0 10px;border-radius:18px;height:52px;cursor:default}
+.progress svg{width:32px;height:32px;transform:rotate(-90deg)}
+.progress circle.bar{transition:stroke-dashoffset .8s cubic-bezier(.2,.9,.2,1)}
+.progress .t{font-size:13px;color:var(--muted);line-height:1.2}.progress .t b{color:var(--text);font-weight:650;font-size:14px}
+.ib{width:52px;height:52px;border-radius:18px;cursor:pointer;display:grid;place-items:center;font-size:18px;transition:transform .15s,background .2s,border-color .2s}
+.ib:hover{background:rgba(255,255,255,.09);border-color:rgba(255,255,255,.16);transform:translateY(-1px)}
+.ib:active{transform:scale(.93)}
+.ib svg{width:20px;height:20px}
+
+.legend{position:fixed;left:16px;bottom:16px;display:flex;gap:8px;flex-wrap:wrap;z-index:5;max-width:60vw}
+.leg{display:flex;align-items:center;gap:9px;padding:9px 14px;border-radius:14px;font-size:12.5px;cursor:pointer;color:#cfd3ec;transition:transform .15s,background .2s,border-color .2s}
+.leg:hover{transform:translateY(-2px);background:rgba(255,255,255,.08);border-color:rgba(255,255,255,.16)}
+.leg i{width:10px;height:10px;border-radius:50%;box-shadow:0 0 12px currentColor;background:currentColor}
+.leg span{color:var(--muted);font-size:11.5px}
+.zoom{position:fixed;right:16px;bottom:16px;display:flex;flex-direction:column;gap:8px;z-index:5;transition:right .55s cubic-bezier(.2,.9,.2,1)}
+.zoom .ib{width:44px;height:44px;border-radius:14px}
+body.open .zoom{right:464px}
+.legend{transition:opacity .4s}
+@media (max-width:1280px){body.open .legend{opacity:0;pointer-events:none}}
+
+#panel{position:fixed;top:84px;right:16px;bottom:16px;width:432px;border-radius:24px;background:rgba(13,15,28,.74);border:1px solid var(--line);backdrop-filter:blur(26px) saturate(150%);-webkit-backdrop-filter:blur(26px) saturate(150%);box-shadow:0 40px 100px rgba(0,0,0,.55),inset 0 1px 0 rgba(255,255,255,.06);transform:translateX(calc(100% + 40px));opacity:0;transition:transform .6s cubic-bezier(.2,.9,.2,1),opacity .4s;display:flex;flex-direction:column;overflow:hidden;z-index:6}
+#panel.open{transform:none;opacity:1}
+.pglow{position:absolute;top:-140px;left:-80px;width:360px;height:280px;border-radius:50%;filter:blur(70px);opacity:.42;pointer-events:none;background:var(--acc);transition:background .5s}
+.pbody{position:relative;overflow:auto;padding:22px 26px 26px;flex:1;scrollbar-width:thin;scrollbar-color:rgba(255,255,255,.15) transparent}
+.crumbs{display:flex;gap:4px;align-items:center;font-size:12px;color:var(--muted);flex-wrap:wrap;padding-right:40px}
+.crumbs a{cursor:pointer;color:var(--muted);padding:4px 9px;border-radius:9px;background:rgba(255,255,255,.04);transition:background .2s,color .2s}
+.crumbs a:hover{background:rgba(255,255,255,.09);color:var(--text)}
+.crumbs .sep{opacity:.4}
+.crumbs .cur{color:var(--text);padding:4px 2px}
+.x{position:absolute;top:16px;right:16px;width:36px;height:36px;border-radius:12px;border:1px solid var(--line);background:rgba(255,255,255,.04);cursor:pointer;display:grid;place-items:center;z-index:2;transition:background .2s,transform .15s}
+.x:hover{background:rgba(255,255,255,.1)}.x:active{transform:scale(.92)}
+.hero{display:flex;gap:16px;align-items:center;margin:20px 0 18px}
+.horb{width:68px;height:68px;border-radius:50%;display:grid;place-items:center;font-size:30px;flex:none;position:relative;animation:orbIn .6s cubic-bezier(.2,1.4,.3,1)}
+.horb::after{content:"";position:absolute;inset:6px 12px auto;height:40%;border-radius:50%;background:linear-gradient(rgba(255,255,255,.4),rgba(255,255,255,0))}
+@keyframes orbIn{from{transform:scale(.4) rotate(-20deg);opacity:0}}
+.hero h2{margin:0 0 7px;font-size:25px;font-weight:700;letter-spacing:-.4px;line-height:1.12;animation:rise .5s both}
+.pill{display:inline-block;font-size:12px;padding:3px 11px;border-radius:999px;border:1px solid;animation:rise .5s .05s both}
+.bul{list-style:none;padding:0;margin:0}
+.bul li{position:relative;padding:11px 14px 11px 36px;margin:0 0 8px;background:rgba(255,255,255,.035);border:1px solid rgba(255,255,255,.055);border-radius:14px;font-size:14.5px;line-height:1.58;color:#dfe2f4;animation:rise .5s both}
+.bul li::before{content:"";position:absolute;left:15px;top:19px;width:7px;height:7px;border-radius:50%;background:var(--acc);box-shadow:0 0 10px var(--acc)}
+@keyframes rise{from{opacity:0;transform:translateY(10px)}}
+#panel code{font-family:"Cascadia Code",Consolas,monospace;font-size:12.5px;padding:1px 6px;border-radius:6px;background:rgba(255,255,255,.07);color:#ffd79a;white-space:nowrap}
+.sec{font-size:11px;letter-spacing:.14em;text-transform:uppercase;color:#7a81a3;margin:24px 0 10px;font-weight:650}
+.cards{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.card{position:relative;display:flex;gap:10px;align-items:center;padding:10px 12px;border-radius:14px;background:rgba(255,255,255,.04);border:1px solid rgba(255,255,255,.06);cursor:pointer;transition:transform .18s,background .2s,border-color .2s;animation:rise .5s both;text-align:left}
+.card:hover{transform:translateY(-2px);background:rgba(255,255,255,.075);border-color:var(--acc)}
+.card .ci{width:34px;height:34px;border-radius:50%;display:grid;place-items:center;font-size:16px;flex:none}
+.card b{font-size:13px;font-weight:600;display:block;line-height:1.25}.card span{font-size:11.5px;color:var(--muted);display:block;line-height:1.3;margin-top:2px}
+.card .seen{position:absolute;top:7px;right:8px;font-size:10px;color:var(--acc);opacity:.9}
+.tabs{display:flex;flex-wrap:wrap;gap:6px;margin:0 0 10px}
+.tab{font-size:12.5px;padding:6px 12px;border-radius:10px;border:1px solid var(--line);background:rgba(255,255,255,.03);cursor:pointer;color:#c9cde6;transition:all .2s}
+.tab:hover{background:rgba(255,255,255,.08)}
+.tab.on{background:color-mix(in srgb,var(--acc) 22%,transparent);border-color:var(--acc);color:#fff}
+.fpath{font-family:"Cascadia Code",Consolas,monospace;font-size:12.5px;color:#ffd79a;margin-bottom:4px}
+.fabout{margin:0 0 10px;color:#c8cbe0;font-size:13.5px;line-height:1.55}
+.codebox{position:relative}
+.codebox pre{margin:0;background:rgba(3,4,10,.75);border:1px solid rgba(255,255,255,.07);border-radius:14px;padding:16px 16px 16px 16px;overflow:auto;font:12.5px/1.6 "Cascadia Code",Consolas,monospace;color:#e7e8f3;max-height:360px;animation:rise .4s both}
+.codebox pre .c{color:#7b88a8;font-style:italic}.codebox pre .w{color:#ffb648}
+.copy{position:absolute;top:8px;right:8px;font-size:11.5px;padding:4px 10px;border-radius:8px;border:1px solid var(--line);background:rgba(20,22,40,.9);cursor:pointer;color:#c9cde6}
+.copy:hover{background:rgba(40,44,70,.95)}
+.navbar{display:flex;gap:8px;padding:12px 14px;border-top:1px solid var(--line);background:rgba(0,0,0,.15)}
+.navbar button{flex:1;min-width:0;display:flex;flex-direction:column;align-items:flex-start;gap:1px;padding:9px 12px;border-radius:12px;border:1px solid var(--line);background:rgba(255,255,255,.035);cursor:pointer;transition:background .2s,transform .15s}
+.navbar button:hover{background:rgba(255,255,255,.08)}.navbar button:active{transform:scale(.97)}
+.navbar button.nx{align-items:flex-end}
+.navbar small{font-size:10.5px;letter-spacing:.1em;text-transform:uppercase;color:var(--muted)}
+.navbar b{font-size:13px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%}
+
+#toast{position:fixed;left:50%;bottom:24px;transform:translate(-50%,30px);opacity:0;padding:11px 18px;border-radius:14px;font-size:13.5px;z-index:9;transition:all .5s cubic-bezier(.2,.9,.2,1);pointer-events:none;white-space:nowrap}
+#toast.show{transform:translate(-50%,0);opacity:1}
+.confetti{position:fixed;width:8px;height:14px;border-radius:2px;z-index:20;pointer-events:none;animation:fall 2.6s cubic-bezier(.2,.6,.4,1) forwards}
+@keyframes fall{to{transform:translate(var(--dx),var(--dy)) rotate(var(--r));opacity:0}}
+.hint{position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);pointer-events:none}
+
+@media (max-width:760px){
+ .brand p,.progress .t,.legend,.search kbd{display:none}
+ .brand{padding-right:8px}.brand h1{display:none}
+ .search{flex:1}
+ .progress{padding:0 10px}
+ #panel{top:auto;left:8px;right:8px;bottom:8px;width:auto;height:60vh;border-radius:22px;transform:translateY(110%)}
+ body.open .zoom{right:16px;bottom:calc(60vh + 20px)}
+ .cards{grid-template-columns:1fr}
+}
+@media (prefers-reduced-motion:reduce){.blob{animation:none}}
+</style>
+</head>
+<body>
+<div class="bg"><div class="blob b1"></div><div class="blob b2"></div><div class="blob b3"></div></div>
+<div class="grain"></div>
+<svg id="stage" aria-label="Router mind map">
+ <defs id="defs">
+  <pattern id="dots" width="44" height="44" patternUnits="userSpaceOnUse"><circle cx="2" cy="2" r="1.1" fill="rgba(255,255,255,.07)"/></pattern>
+  <linearGradient id="sheen" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff" stop-opacity=".42"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></linearGradient>
+ </defs>
+ <g id="world">
+  <rect x="-4000" y="-4000" width="9400" height="9400" fill="url(#dots)"/>
+  <g id="radar"></g><g id="links"></g><g id="packets"></g><g id="fx"></g><g id="nodes"></g>
+ </g>
+</svg>
+
+<header class="top">
+ <div class="brand glass"><div class="logo">📡</div><div><h1>Router mind map</h1><p>Netgear WNR1000 v2 · OpenWrt</p></div></div>
+ <div class="search">
+  <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
+  <input id="q" class="glass" placeholder="Search bubbles…" autocomplete="off" spellcheck="false">
+  <kbd>/</kbd>
+  <div id="results" class="results glass"></div>
+ </div>
+ <div class="progress glass" title="Bubbles you've opened">
+  <svg viewBox="0 0 32 32"><circle cx="16" cy="16" r="12" fill="none" stroke="rgba(255,255,255,.1)" stroke-width="3.5"/><circle class="bar" id="pbar" cx="16" cy="16" r="12" fill="none" stroke="url(#pgrad)" stroke-width="3.5" stroke-linecap="round" stroke-dasharray="75.4" stroke-dashoffset="75.4"/><defs><linearGradient id="pgrad"><stop offset="0" stop-color="#8b7cff"/><stop offset="1" stop-color="#3ee6a8"/></linearGradient></defs></svg>
+  <div class="t"><b id="pnum">0 / 0</b><br>explored</div>
+ </div>
+ <button class="ib glass" id="snd" title="Sound on/off">🔊</button>
+ <button class="ib glass" id="rst" title="Reset layout"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12a9 9 0 1 0 3-6.7"/><path d="M3 4v5h5"/></svg></button>
+</header>
+
+<div class="legend" id="legend"></div>
+<div class="zoom">
+ <button class="ib glass" id="zin" title="Zoom in"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg></button>
+ <button class="ib glass" id="zout" title="Zoom out"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M5 12h14"/></svg></button>
+ <button class="ib glass" id="zfit" title="Show everything"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg></button>
+</div>
+
+<aside id="panel"><div class="pglow"></div><button class="x" id="px" title="Close (Esc)"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M6 6l12 12M18 6 6 18"/></svg></button><div class="pbody" id="pbody"></div><div class="navbar" id="pnav"></div></aside>
+<div id="toast" class="glass"></div>
+
+<script>
+const NODES=[
+{id:"router",parent:null,x:650,y:550,r:105,fill:"url(#gRouter)",stroke:"#8f87ee",label:["Netgear","WNR1000 v2","router"],tag:"The hardware",
+ info:["A cheap Netgear home Wi-Fi router from around 2010, at <code>192.168.2.1</code>.",
+ "4 MB flash (about 384 KB free for our files) and 32 MB RAM (about 14 MB free).",
+ "A MIPS processor (see Key terms) and OpenWrt software (see the pink bubble)."]},
+{id:"learn",parent:"router",x:370,y:550,r:80,fill:"url(#gLearn)",stroke:"#5aa2f0",label:["What is a","router?"],tag:"The basics",
+ info:["Connects your devices to each other and to the internet.",
+ "Your Netgear box is three gadgets in one: a router (directs traffic), a switch (the cable sockets) and a Wi-Fi access point (the radio).",
+ "Data travels in small pieces called packets. The router reads the address on each one and sends it the right way."]},
+{id:"wifi",parent:"learn",a:120,R:240,fill:"url(#gLearnSub)",stroke:"#3f6f9f",label:["What is","Wi-Fi?"],tag:"Radio",
+ info:["Data sent as radio waves instead of through a cable.",
+ "Yours uses the 2.4 GHz band, shared by everyone on the same channel, taking turns very fast.",
+ "The Wi-Fi password turns on WPA2, which scrambles the signal so outsiders can't read it or join."]},
+{id:"ip",parent:"learn",a:150,R:240,fill:"url(#gLearnSub)",stroke:"#3f6f9f",label:["IP","address"],tag:"Every device's number",
+ info:["A device's number on the network, so messages reach the right device.",
+ "Like RC cars on one frequency: every device hears the same radio channel, and the IP address is the name tag that tells only the right one to respond.",
+ "Your router is <code>192.168.2.1</code>; devices get numbers like <code>192.168.2.100</code>. These private numbers only mean something inside your house."]},
+{id:"dhcp",parent:"learn",a:180,R:240,fill:"url(#gLearnSub)",stroke:"#3f6f9f",label:["DHCP"],tag:"The handout desk",
+ info:["How the router hands out IP addresses to devices when they join.",
+ "It also tells each device which way leads to the internet and where to look up names. That's why the ad blocker covers every phone automatically.",
+ "Addresses are loaned for a while (a lease) and renewed."]},
+{id:"dns",parent:"learn",a:210,R:240,fill:"url(#gLearnSub)",stroke:"#3f6f9f",label:["DNS and","dnsmasq"],tag:"The phone book",
+ info:["DNS turns names like <code>google.com</code> into number addresses.",
+ "On your router, a small program called dnsmasq does this, and handles DHCP too.",
+ "If dnsmasq doesn't know a name, it asks a bigger DNS server on the internet and remembers the answer for a while."]},
+{id:"net",parent:"learn",a:240,R:240,fill:"url(#gLearnSub)",stroke:"#3f6f9f",label:["How do we","reach the","internet?"],tag:"Getting out of the house",
+ info:["Your internet company gives the house one public IP address.",
+ "All your devices share it. The router tracks who asked for what (NAT), like a front desk sorting parcels for one apartment building.",
+ "Packets hop router to router across the world to the website and back, often in under a tenth of a second."]},
+{id:"terms",parent:"router",x:650,y:250,r:62,fill:"url(#gSub)",stroke:"#9a9bb3",label:["Key","terms"],tag:"Words you'll keep seeing",
+ info:["Names that show up all over this project. DNS and dnsmasq are in the blue branch, OpenWrt in the pink one."]},
+{id:"mips",parent:"terms",a:220,R:170,label:["MIPS"],tag:"The router's brain",
+ info:["The type of processor inside your router. Your PC uses a different type, x86.",
+ "They speak different machine languages, so a program built for your PC won't run on the router.",
+ "Scripts like the ad blocker's work anywhere, but big programs like Doom must be rebuilt (compiled) for MIPS."]},
+{id:"ssh",parent:"terms",a:320,R:170,label:["SSH"],tag:"Secure remote control",
+ info:["Secure Shell: log into another computer and type commands on it, with everything encrypted.",
+ "<code>ssh router</code> on your PC opens a command line on the router.",
+ "Your login uses a key pair instead of a password: the router holds the public half, your PC keeps the private half.",
+ "The router's SSH is old, so your PC's settings allow older encryption for this one device."]},
+{id:"ow",parent:"router",x:600,y:840,r:76,fill:"url(#gOW)",stroke:"#e070a8",label:["OpenWrt","Linux on the","router"],tag:"The software",
+ info:["OpenWrt (Open Wireless Router) is free replacement software (firmware) that turns a router into a tiny Linux computer.",
+ "Made by volunteers, it runs on thousands of router models. Yours has version 14.07 \"Barrier Breaker\" from 2014.",
+ "Without it, none of the projects would be possible: Netgear's own software only lets you change settings."]},
+{id:"fw",parent:"ow",a:180,R:190,fill:"url(#gOWSub)",stroke:"#9a4b78",label:["What is","firmware?"],tag:"Built-in software",
+ info:["The software stored inside a device that makes it work, kept in its flash chip.",
+ "Netgear's original firmware is locked: menus and settings only.",
+ "\"Flashing\" means replacing it with different firmware, like OpenWrt."]},
+{id:"linux",parent:"ow",a:142,R:190,fill:"url(#gOWSub)",stroke:"#9a4b78",label:["What is","Linux?"],tag:"The operating system",
+ info:["A free operating system, like Windows but open for anyone to use and change.",
+ "It runs most of the internet's servers, every Android phone, smart TVs and millions of routers.",
+ "OpenWrt is a tiny Linux trimmed to fit in a few megabytes, with BusyBox squeezing hundreds of commands into one small program."]},
+{id:"flash",parent:"ow",a:105,R:190,fill:"url(#gOWSub)",stroke:"#9a4b78",label:["How it gets","installed"],tag:"Flashing",
+ info:["Download the OpenWrt file made for your exact model (here, the WNR1000 v2).",
+ "Upload it through the router's own firmware-update page, then wait while it rewrites the flash. Never unplug during this.",
+ "The wrong file or a power cut can \"brick\" a router (leave it unable to start)."]},
+{id:"unlock",parent:"ow",a:67,R:190,fill:"url(#gOWSub)",stroke:"#9a4b78",label:["What it","unlocks"],tag:"Your toolbox",
+ info:["SSH access, startup scripts in <code>/etc/init.d</code>, and a web server (uhttpd) for your pages.",
+ "<code>uci</code> to change settings, like the Wi-Fi password, and <code>opkg</code> to install extra packages if they fit."]},
+{id:"owlim",parent:"ow",a:30,R:190,fill:"url(#gOWSub)",stroke:"#9a4b78",label:["Limits on","yours"],tag:"Old and tiny",
+ info:["Too small for newer OpenWrt versions, so yours is stuck on the 2014 one.",
+ "No more security updates, so keep it for projects inside your house rather than facing the open internet."]},
+{id:"p1",parent:"router",x:950,y:550,r:82,fill:"url(#gProj)",stroke:"#3fd3a3",label:["Project 1","Ad blocker"],tag:"Built and running",
+ info:["Blocks ads for every device on your Wi-Fi, mainly pop-up ads in free iPhone games.",
+ "Nothing to install on your phones. It all happens in the router.",
+ "Files on your PC live in <code>AI PROJECT\\01 - Ad Blocker</code>."]},
+{id:"how",parent:"p1",a:-105,label:["How it","works"],tag:"The big idea",
+ info:["Before loading anything, a phone asks the router (dnsmasq) where a name like <code>ads.applovin.com</code> lives.",
+ "If the name is on the block list, the router answers <code>0.0.0.0</code>, which means nowhere, and the ad never loads.",
+ "One rule for <code>applovin.com</code> also covers every sub-name like <code>cdn.applovin.com</code>."]},
+{id:"list",parent:"p1",a:-75,label:["The block","list"],tag:"3,559 rules",
+ info:["Built on your PC by <code>build_blocklist.py</code> from a hand-made mobile ad list plus Peter Lowe's blocklist.",
+ "An allow list protects Apple, iCloud, Netflix, YouTube and Hulu from being blocked.",
+ "116 KB as text, squashed to 24 KB with gzip for the router."]},
+{id:"deploy",parent:"p1",a:-45,label:["Getting it on","the router"],tag:"Copying files",
+ info:["Files are streamed over SSH with <code>cat</code>, since the router has no file-transfer program.",
+ "Each copy is checked with an md5 fingerprint on both ends.",
+ "A full config backup was taken first (<code>Router Backups</code>)."]},
+{id:"mem",parent:"p1",a:-15,label:["Flash vs","RAM"],tag:"Where things live",
+ info:["Flash keeps files through a power cut but is tiny: the squashed list, scripts and pages.",
+ "RAM is bigger but wiped at every reboot: the unpacked list and today's counts."]},
+{id:"boot",parent:"p1",a:15,label:["Starting at","boot"],tag:"Startup script",
+ info:["Runs early at every boot, before dnsmasq starts.",
+ "Unzips the list into RAM, tests it (a broken list is dropped so the internet keeps working), then starts the counter.",
+ "Your PC isn't needed at all."]},
+{id:"dash",parent:"p1",a:45,label:["Dashboard","and pause"],tag:"192.168.2.1/adblock.html",
+ info:["A counter reads dnsmasq's log every 10 seconds and tallies blocks per day, device and ad company.",
+ "The page shows ads blocked today, a 30-day graph, per-device totals and top blocked domains.",
+ "Pause moves the list aside so ads come back; Resume puts it back."]},
+{id:"code",parent:"p1",a:75,r:64,fill:"url(#gProj)",stroke:"#3fd3a3",label:["The","code"],tag:"What's on the router",
+ info:["Pick a file below. These are the PC copies, checked against the router by md5 when installed."],
+ files:[
+ {name:"Block list",path:"/etc/adblock.conf.gz",
+  about:"Not really code: 3,559 lines like these. Each tells dnsmasq to answer 0.0.0.0 (nowhere) for that name and everything ending in it. This is the whole ad blocker; the other files are support.",
+  code:"address=/applovin.com/0.0.0.0\naddress=/chartboost.com/0.0.0.0\naddress=/doubleclick.net/0.0.0.0\naddress=/inmobi.com/0.0.0.0\n<span class=c># ...3,555 more lines</span>"},
+ {name:"Startup script",path:"/etc/init.d/adblock",
+  about:"Runs at every boot. Number 19 means it runs before dnsmasq (number 60), so the list is ready when dnsmasq starts.",
+  code:"START=19                          <span class=c># run early in boot</span>\nCONF=/tmp/dnsmasq.d/adblock.conf  <span class=c># /tmp is RAM</span>\n\nstart() {\n  mkdir -p /tmp/dnsmasq.d\n  <span class=c># tell dnsmasq to log every lookup (the counter reads this)</span>\n  printf 'log-queries\\nlog-facility=/tmp/dnsmasq.log\\n' &gt; /tmp/dnsmasq.d/adblock-log.conf\n  if [ -f /etc/adblock.conf.gz ]; then\n    zcat /etc/adblock.conf.gz &gt; $CONF   <span class=c># unzip list: flash -&gt; RAM</span>\n    <span class=c># safety net: a broken list gets deleted so the internet keeps working</span>\n    dnsmasq --test --conf-dir=/tmp/dnsmasq.d 2&gt;&amp;1 | grep -q 'syntax check OK' || rm -f $CONF\n  fi\n  ( /usr/bin/adblockd &gt;/dev/null 2&gt;&amp;1 &amp; )   <span class=c># start the counter</span>\n}\n\nstop() {\n  [ -f /tmp/adblockd.pid ] &amp;&amp; kill \"$(cat /tmp/adblockd.pid)\" 2&gt;/dev/null\n  rm -f /tmp/adblockd.pid $CONF /tmp/dnsmasq.d/adblock-log.conf\n}"},
+ {name:"Counter",path:"/usr/bin/adblockd",
+  about:"A loop that never stops. Every 10 seconds it grabs dnsmasq's log, counts the blocks with awk, and writes stats.json for the dashboard. Note: the two lines marked NOT ON ROUTER YET only exist on your PC.",
+  code:"LOG=/tmp/dnsmasq.log\nD=/tmp/adblock\n<span class=w># NOT ON ROUTER YET: restore 30-day history from flash after a reboot</span>\n[ -f $D/hist ] || { [ -f /etc/adblock-hist ] &amp;&amp; cp /etc/adblock-hist $D/hist; }\n\nwhile true; do\n  DAY=$(date +%F)\n  <span class=c># new day: save yesterday's total, keep 30 days, reset daily tables</span>\n  if [ \"$SDAY\" != \"$DAY\" ]; then\n    echo \"$SDAY $TODAY\" &gt;&gt; $D/hist\n    tail -n 30 $D/hist &gt; $D/hist.t &amp;&amp; mv $D/hist.t $D/hist\n    cp $D/hist /etc/adblock-hist   <span class=w># NOT ON ROUTER YET: one tiny flash write per day</span>\n    : &gt; $D/dom; : &gt; $D/dev; TODAY=0\n  fi\n  <span class=c># grab the log and empty it, so it never fills the RAM</span>\n  cp $LOG $D/chunk &amp;&amp; : &gt; $LOG\n  awk '\n    $5==\"query[A]\" {cl[$6]=$8}          <span class=c># remember WHO asked for each name</span>\n    $5==\"config\" &amp;&amp; $8==\"0.0.0.0\" {     <span class=c># a name got answered 0.0.0.0 = BLOCKED</span>\n      n++; dom[$6]++; dev[cl[$6]]++     <span class=c># +1 today, +1 that company, +1 that device</span>\n    }' $D/chunk\n  write_json \"$DAY\" \"$TODAY\"   <span class=c># -&gt; stats.json (device names come from /tmp/dhcp.leases = DHCP!)</span>\n  sleep 10\ndone"},
+ {name:"Dashboard helper",path:"/www/cgi-bin/adblock",
+  about:"When the dashboard needs data it visits 192.168.2.1/cgi-bin/adblock and this answers. Pause doesn't delete anything: it moves the list aside and restarts dnsmasq.",
+  code:"CONF=/tmp/dnsmasq.d/adblock.conf\nKEEP=/tmp/adblock/paused.conf\ncase \"$QUERY_STRING\" in\naction=pause)    <span class=c># move the list aside -&gt; ads come back</span>\n  mv $CONF $KEEP; /etc/init.d/dnsmasq restart ;;\naction=resume)   <span class=c># put it back -&gt; blocking again</span>\n  mv $KEEP $CONF; /etc/init.d/dnsmasq restart ;;\nesac\necho \"Content-Type: application/json\"   <span class=c># \"I'm sending data, not a page\"</span>\necho\nP=true; [ -f $CONF ] &amp;&amp; P=false\n<span class=c># send the stats, with the live paused / not-paused state</span>\nsed \"s/\\\"paused\\\":[a-z]*/\\\"paused\\\":$P/\" /tmp/adblock/stats.json"},
+ {name:"Dashboard page",path:"/www/adblock.html",
+  about:"Ordinary HTML and JavaScript that runs on your phone, not the router. Every 5 seconds it asks the helper for data and redraws the numbers and graph.",
+  code:"<span class=c>// the heart of it, simplified</span>\nasync function refresh() {\n  const r = await fetch('/cgi-bin/adblock?action=stats');\n  const s = await r.json();\n  bigNumber.textContent = s.today;      <span class=c>// \"Ads blocked today\"</span>\n  drawGraph(s.hist);                    <span class=c>// 30-day bars</span>\n  showDevices(s.dev); showTop(s.top);\n}\nsetInterval(refresh, 5000);"},
+ {name:"How it connects",path:"the whole system",
+  about:"Follow the arrows: boot sets things up, dnsmasq does the blocking, and the rest just counts and shows it.",
+  code:"boot -&gt; startup script -&gt; list into RAM -&gt; dnsmasq blocks -&gt; writes log\n                                                              |\n                                                              v\nphone dashboard &lt;- helper script &lt;- stats.json &lt;- counter (every 10 s)"}
+ ]},
+{id:"todo",parent:"p1",a:105,fill:"url(#gTodo)",stroke:"#f0a43a",label:["Limits and","to-do"],tag:"Not done yet",
+ info:["Can't block YouTube or Hulu ads, because they come from the same servers as the videos.",
+ "Apps with their own address lookup can sneak around it.",
+ "To do: keep the 30-day history through reboots (written, not yet on the router).",
+ "To do: a real unplug-and-replug test.",
+ "Later ideas: missed-ads checker, LED blink per ad, weekly list updates, Router pet."]}
+];
+</script>
+<script>
+(()=>{
+const NS="http://www.w3.org/2000/svg";
+const $=s=>document.querySelector(s);
+const TH={
+ core:{a:"#b9adff",b:"#5a48e0",d:"#160f45",g:"#8b7cff",name:"Router"},
+ learn:{a:"#8fd2ff",b:"#1f78e0",d:"#071e3d",g:"#3aa0ff",name:"The basics"},
+ terms:{a:"#d4dbf2",b:"#5f6b90",d:"#141827",g:"#a3b3dc",name:"Key terms"},
+ ow:{a:"#ffa8d2",b:"#d13a86",d:"#330b23",g:"#ff5aa8",name:"OpenWrt"},
+ p1:{a:"#8dffd6",b:"#12b07c",d:"#042b20",g:"#2fd99a",name:"Ad blocker"},
+ amber:{a:"#ffd596",b:"#e0901a",d:"#331f04",g:"#ffa526",name:"To-do"}
+};
+const ICON={router:"📡",learn:"🧭",wifi:"📶",ip:"🏷️",dhcp:"🎟️",dns:"📖",net:"🌍",terms:"🔤",mips:"🧠",ssh:"🔐",ow:"🛠️",fw:"💾",linux:"🐧",flash:"⚡",unlock:"🔓",owlim:"⏳",p1:"🛡️",how:"💡",list:"📜",deploy:"🚚",mem:"🧮",boot:"🚀",dash:"📊",code:"💻",todo:"📝"};
+
+/* ---------- build graph ---------- */
+const N=NODES, byId={};
+N.forEach(n=>{byId[n.id]=n;n.kids=[]});
+N.forEach(n=>{if(n.parent)byId[n.parent].kids.push(n)});
+N.forEach(n=>{let d=0,p=n;while(p.parent){d++;p=byId[p.parent]}n.depth=d});
+N.forEach(n=>{let p=n;while(p.parent&&p.parent!=="router")p=byId[p.parent];n.theme=n.id==="router"?"core":n.id==="todo"?"amber":p.id});
+N.forEach(n=>{if(n.a!=null){const p=byId[n.parent],R=n.R||270,t=n.a*Math.PI/180;n.x=p.x+R*Math.cos(t);n.y=p.y+R*Math.sin(t)}});
+N.forEach((n,i)=>{n.r=n.depth===0?92:n.depth===1?70:(n.id==="code"?56:53);n.title=n.label.join(" ");
+ n.hx=n.h0x=n.x;n.hy=n.h0y=n.y;n.vx=n.vy=0;n.s=0;n.sv=0;n.op=1;n.to=1;n.ph=Math.random()*6.28;n.m=n.depth===0?5:n.depth===1?2:1;n.idx=i});
+const LINKS=N.filter(n=>n.parent).map(n=>{const p=byId[n.parent];return{p,c:n,rest:Math.hypot(n.x-p.x,n.y-p.y)}});
+N.forEach(n=>{n.desc=[];const walk=k=>k.kids.forEach(c=>{n.desc.push(c);walk(c)});walk(n)});
+const ORDER=[];(function dfs(n){ORDER.push(n);n.kids.forEach(dfs)})(byId.router);
+const root=byId.router;
+/* born times for the intro */
+N.forEach(n=>{const sib=n.parent?byId[n.parent].kids.indexOf(n):0;n.born=.25+n.depth*.42+sib*.055+(n.depth===1?N.filter(m=>m.depth===1).indexOf(n)*.07:0);
+ if(n.parent){const p=byId[n.parent];n.x=p.hx;n.y=p.hy}});
+
+/* ---------- svg building ---------- */
+const defs=$("#defs"),LG=$("#links"),PG=$("#packets"),NG=$("#nodes"),world=$("#world"),stage=$("#stage");
+const mk=(t,a,p)=>{const e=document.createElementNS(NS,t);for(const k in a)e.setAttribute(k,a[k]);if(p)p.appendChild(e);return e};
+for(const k in TH){const t=TH[k];
+ let g=mk("radialGradient",{id:"hub-"+k,cx:"38%",cy:"30%",r:"78%"},defs);
+ mk("stop",{offset:"0","stop-color":t.a},g);mk("stop",{offset:".5","stop-color":t.b},g);mk("stop",{offset:"1","stop-color":t.d},g);
+ g=mk("radialGradient",{id:"leaf-"+k,cx:"38%",cy:"28%",r:"80%"},defs);
+ mk("stop",{offset:"0","stop-color":t.b,"stop-opacity":".95"},g);mk("stop",{offset:".55","stop-color":t.d},g);mk("stop",{offset:"1","stop-color":"#05060c"},g);
+ g=mk("radialGradient",{id:"glow-"+k},defs);
+ mk("stop",{offset:"0","stop-color":t.g,"stop-opacity":".5"},g);mk("stop",{offset:".42","stop-color":t.g,"stop-opacity":".16"},g);mk("stop",{offset:"1","stop-color":t.g,"stop-opacity":"0"},g);
+}
+LINKS.forEach(L=>{const t=TH[L.c.theme];
+ L.el=mk("path",{fill:"none",stroke:t.g,"stroke-width":L.c.depth===1?2.4:1.6,"stroke-linecap":"round"},LG);
+ L.pk=[];const cnt=L.c.depth===1?3:1;
+ for(let i=0;i<cnt;i++){const g=mk("g",{},PG);mk("circle",{r:7,fill:t.g,opacity:.22},g);mk("circle",{r:2.4,fill:t.a},g);L.pk.push({g,t:i/cnt+Math.random()*.2,sp:.16+Math.random()*.08})}});
+N.forEach(n=>{const t=TH[n.theme],r=n.r;
+ const g=mk("g",{class:"node",tabindex:0,role:"button","aria-label":n.title},NG);n.g=g;g._n=n;
+ n.glow=mk("circle",{r:r*2.15,fill:`url(#glow-${n.theme})`},g);
+ n.ring=mk("circle",{r:r+9,fill:"none",stroke:t.a,"stroke-width":1.6,"stroke-dasharray":"3 9","stroke-linecap":"round",opacity:0},g);
+ mk("circle",{r,fill:`url(#${n.depth<2?"hub":"leaf"}-${n.theme})`,stroke:t.a,"stroke-opacity":n.depth<2?.7:.45,"stroke-width":n.depth<2?1.6:1.2},g);
+ mk("ellipse",{cx:0,cy:-r*.47,rx:r*.6,ry:r*.33,fill:"url(#sheen)",opacity:n.depth<2?.9:.6},g);
+ const is=n.depth===0?34:n.depth===1?26:19,ls=n.depth===0?17:n.depth===1?15:12.5,lh=ls*1.22,lines=n.label.length,tot=is+5+lines*lh,y0=-tot/2;
+ const ic=mk("text",{y:y0+is/2,"text-anchor":"middle","dominant-baseline":"central","font-size":is},g);ic.textContent=ICON[n.id]||"•";
+ n.label.forEach((s,j)=>{const tx=mk("text",{y:y0+is+5+lh*j+lh/2,"text-anchor":"middle","dominant-baseline":"central","font-size":ls,"font-weight":n.depth<2?680:600,fill:"#fff",stroke:"rgba(0,0,0,.35)","stroke-width":3,"paint-order":"stroke","letter-spacing":".1"},g);tx.textContent=s});
+ n.chk=mk("g",{transform:`translate(${r*.72},${-r*.72})`,opacity:0},g);
+ mk("circle",{r:9,fill:t.a,stroke:"#0b0c16","stroke-width":2},n.chk);
+ mk("path",{d:"M-3.8 .2l2.6 2.6 5-5.2",fill:"none",stroke:"#0b0c16","stroke-width":2,"stroke-linecap":"round","stroke-linejoin":"round"},n.chk);
+});
+
+/* ---------- radar ripples + click bursts ---------- */
+const RAD=[0,1,2].map(()=>mk("circle",{fill:"none",stroke:TH.core.g,"stroke-width":1.4},$("#radar")));
+const FX=$("#fx");let bursts=[];
+function burst(n){const t=TH[n.theme];for(let i=0;i<2;i++)bursts.push({n,el:mk("circle",{fill:"none",stroke:t.a,"stroke-width":i?1:2.2},FX),t0:performance.now()/1000+i*.08,dur:.75+i*.15})}
+
+/* ---------- state ---------- */
+let sel=null,hover=null,drag=null,down=null,pinch=null,muted=false,visited=new Set(),celebrated=false;
+try{visited=new Set(JSON.parse(localStorage.getItem("rmm-visited")||"[]").filter(id=>byId[id]));muted=localStorage.getItem("rmm-muted")==="1";celebrated=localStorage.getItem("rmm-done")==="1"}catch(e){}
+const cam={x:0,y:0,k:1},tgt={x:0,y:0,k:1};
+const pointers=new Map();
+const wide=()=>innerWidth>760;
+
+/* ---------- sound ---------- */
+let AC=null;
+function ac(){if(!AC){try{AC=new (window.AudioContext||window.webkitAudioContext)()}catch(e){}}if(AC&&AC.state==="suspended")AC.resume();return AC}
+function tone(f0,f1,dur,vol,type,delay){if(muted)return;const a=ac();if(!a)return;const t=a.currentTime+(delay||0);
+ const o=a.createOscillator(),g=a.createGain();o.type=type||"sine";o.frequency.setValueAtTime(f0,t);o.frequency.exponentialRampToValueAtTime(f1,t+dur*.8);
+ g.gain.setValueAtTime(.0001,t);g.gain.exponentialRampToValueAtTime(vol,t+.008);g.gain.exponentialRampToValueAtTime(.0001,t+dur);o.connect(g);g.connect(a.destination);o.start(t);o.stop(t+dur+.02)}
+const sPop=d=>{const f=[392,523,659][d]||659;tone(f*1.5,f,.22,.11,"sine");tone(f*3,f*2,.12,.025,"triangle")};
+const sDrop=()=>tone(210,95,.18,.09,"sine");
+const sGrab=()=>tone(300,420,.08,.04,"sine");
+const sChime=()=>[523,659,784,1047,1319].forEach((f,i)=>tone(f,f,.9,.06,"sine",i*.09));
+
+/* ---------- camera ---------- */
+function bbox(list){let x0=1e9,y0=1e9,x1=-1e9,y1=-1e9;list.forEach(n=>{const r=n.r*1.18;x0=Math.min(x0,n.hx-r);y0=Math.min(y0,n.hy-r);x1=Math.max(x1,n.hx+r);y1=Math.max(y1,n.hy+r)});return{x0,y0,x1,y1}}
+function area(){const open=!!sel,pad=wide()?36:14,top=wide()?84:76;
+ const right=open&&wide()?464:0,bottom=open&&!wide()?innerHeight*.6+16:(wide()?70:16);
+ return{x:pad,y:top+pad*.4,w:innerWidth-right-pad*2,h:innerHeight-top-bottom-pad*.6}}
+function fitTo(list,maxK){const b=bbox(list),A=area();const k=Math.min(A.w/(b.x1-b.x0),A.h/(b.y1-b.y0),maxK||1.6);
+ tgt.k=Math.max(.2,k);tgt.x=A.x+A.w/2-(b.x0+b.x1)/2*tgt.k;tgt.y=A.y+A.h/2-(b.y0+b.y1)/2*tgt.k}
+const fitAll=()=>fitTo(N,1.2);
+function zoomAt(sx,sy,f){const k=Math.min(2.6,Math.max(.2,tgt.k*f));const wx=(sx-tgt.x)/tgt.k,wy=(sy-tgt.y)/tgt.k;tgt.k=k;tgt.x=sx-wx*k;tgt.y=sy-wy*k}
+const toWorld=(sx,sy)=>({x:(sx-cam.x)/cam.k,y:(sy-cam.y)/cam.k});
+
+/* ---------- selection & panel ---------- */
+const P=$("#panel"),PB=$("#pbody"),PN=$("#pnav");
+function anc(n){const a=[];let p=n;while(p.parent){p=byId[p.parent];a.unshift(p)}return a}
+function orbCss(n){const t=TH[n.theme];return`background:radial-gradient(circle at 38% 30%,${t.a},${t.b} 55%,${t.d});box-shadow:0 0 30px ${t.g}66,inset 0 0 0 1px ${t.a}88`}
+function select(n,quiet){
+ if(!n)return deselect();
+ sel=n;visited.add(n.id);save();progress();
+ const rel=new Set([n,...anc(n),...n.kids]);
+ N.forEach(m=>m.to=rel.has(m)?1:.22);
+ document.body.classList.add("open");P.classList.add("open");
+ render(n);
+ if(n.depth===0)fitTo(N,1.1);else if(n.kids.length)fitTo([n,...n.kids],1.05);else fitTo([n,byId[n.parent]],1.15);
+ if(!quiet){sPop(n.depth);burst(n)}
+}
+function deselect(){sel=null;N.forEach(m=>m.to=1);document.body.classList.remove("open");P.classList.remove("open");fitAll()}
+function save(){try{localStorage.setItem("rmm-visited",JSON.stringify([...visited]))}catch(e){}}
+function render(n){
+ const t=TH[n.theme];P.style.setProperty("--acc",t.g);
+ const a=anc(n);
+ let h=`<div class="crumbs">${a.map(x=>`<a data-id="${x.id}">${ICON[x.id]} ${x.title}</a><span class="sep">›</span>`).join("")}<span class="cur">${n.title}</span></div>`;
+ h+=`<div class="hero"><div class="horb" style="${orbCss(n)}">${ICON[n.id]}</div><div><h2>${n.title}</h2><span class="pill" style="color:${t.a};border-color:${t.g}66;background:${t.g}1f">${n.tag}</span></div></div>`;
+ h+=`<ul class="bul">${n.info.map((s,i)=>`<li style="animation-delay:${.08+i*.06}s">${s}</li>`).join("")}</ul>`;
+ if(n.files)h+=`<div class="sec">Files on the router</div><div class="tabs">${n.files.map((f,i)=>`<button class="tab" data-f="${i}">${f.name}</button>`).join("")}</div><div id="fview"></div>`;
+ if(n.kids.length)h+=`<div class="sec">Branches out to</div><div class="cards">${n.kids.map((k,i)=>`<button class="card" data-id="${k.id}" style="animation-delay:${.12+i*.04}s"><div class="ci" style="${orbCss(k)}">${ICON[k.id]}</div><div><b>${k.title}</b><span>${k.tag}</span></div>${visited.has(k.id)?'<i class="seen">✓</i>':""}</button>`).join("")}</div>`;
+ PB.innerHTML=h;PB.scrollTop=0;
+ PB.querySelectorAll("[data-id]").forEach(e=>e.onclick=()=>select(byId[e.dataset.id]));
+ if(n.files){const show=i=>{PB.querySelectorAll(".tab").forEach((b,j)=>b.classList.toggle("on",i==j));const f=n.files[i];
+   $("#fview").innerHTML=`<div class="fpath">${f.path}</div><p class="fabout">${f.about}</p><div class="codebox"><pre>${f.code}</pre><button class="copy">Copy</button></div>`;
+   $("#fview .copy").onclick=e=>{const txt=$("#fview pre").innerText;(navigator.clipboard?navigator.clipboard.writeText(txt):Promise.reject()).then(()=>{e.target.textContent="Copied ✓";setTimeout(()=>e.target.textContent="Copy",1400)}).catch(()=>{e.target.textContent="Select it instead"})}};
+  PB.querySelectorAll(".tab").forEach(b=>b.onclick=()=>{show(+b.dataset.f);tone(880,880,.05,.03,"sine")});show(0)}
+ const i=ORDER.indexOf(n),pv=ORDER[(i-1+ORDER.length)%ORDER.length],nx=ORDER[(i+1)%ORDER.length];
+ PN.innerHTML=`<button class="pv"><small>← Previous</small><b>${ICON[pv.id]} ${pv.title}</b></button><button class="nx"><small>Next →</small><b>${ICON[nx.id]} ${nx.title}</b></button>`;
+ PN.querySelector(".pv").onclick=()=>select(pv);PN.querySelector(".nx").onclick=()=>select(nx);
+}
+$("#px").onclick=deselect;
+
+/* ---------- progress / toast / confetti ---------- */
+function progress(){const v=visited.size,T=N.length;$("#pnum").textContent=`${v} / ${T}`;$("#pbar").setAttribute("stroke-dashoffset",75.4*(1-v/T));
+ N.forEach(n=>n.chkOn=visited.has(n.id));
+ if(v===T&&!celebrated){celebrated=true;try{localStorage.setItem("rmm-done","1")}catch(e){}setTimeout(()=>{confetti();sChime();toast("🎉 You explored the whole map!",3600)},500)}}
+let tt;function toast(s,ms){const T=$("#toast");T.innerHTML=s;T.classList.add("show");clearTimeout(tt);tt=setTimeout(()=>T.classList.remove("show"),ms||2600)}
+function confetti(){const cols=Object.values(TH).map(t=>t.g);for(let i=0;i<90;i++){const d=document.createElement("div");d.className="confetti";
+ d.style.left=innerWidth/2+"px";d.style.top=innerHeight*.42+"px";d.style.background=cols[i%cols.length];
+ const ang=Math.random()*Math.PI*2,sp=180+Math.random()*380;d.style.setProperty("--dx",Math.cos(ang)*sp+"px");d.style.setProperty("--dy",Math.sin(ang)*sp+260+"px");d.style.setProperty("--r",(Math.random()*900-450)+"deg");
+ d.style.animationDelay=Math.random()*.15+"s";document.body.appendChild(d);setTimeout(()=>d.remove(),3000)}}
+
+/* ---------- legend ---------- */
+["core","learn","terms","ow","p1"].forEach(k=>{const t=TH[k],hub=k==="core"?root:byId[k];const cnt=k==="core"?N.length:1+hub.desc.length;
+ const b=document.createElement("button");b.className="leg glass";b.style.color=t.g;b.innerHTML=`<i></i><b style="color:#dfe2f4;font-weight:600">${t.name}</b><span>${cnt}</span>`;b.onclick=()=>select(hub);$("#legend").appendChild(b)});
+
+/* ---------- search ---------- */
+const Q=$("#q"),R=$("#results");let hits=[],hi=0;
+const strip=s=>s.replace(/<[^>]+>/g,"");
+function runSearch(){const q=Q.value.trim().toLowerCase();if(!q){R.classList.remove("show");return}
+ hits=N.map(n=>{const tl=n.title.toLowerCase(),tg=n.tag.toLowerCase(),body=strip(n.info.join(" ")).toLowerCase();
+  const sc=tl.startsWith(q)?4:tl.includes(q)?3:tg.includes(q)?2:body.includes(q)?1:0;return{n,sc}}).filter(x=>x.sc).sort((a,b)=>b.sc-a.sc).slice(0,7).map(x=>x.n);
+ hi=0;R.innerHTML=hits.length?hits.map((n,i)=>`<div class="res${i?"":" on"}" data-i="${i}"><div class="ri" style="${orbCss(n)}">${ICON[n.id]}</div><div><b>${n.title}</b><span>${TH[n.theme].name} · ${n.tag}</span></div></div>`).join(""):`<div class="res none">Nothing matches “${Q.value.replace(/</g,"&lt;")}”</div>`;
+ R.classList.add("show");R.querySelectorAll(".res[data-i]").forEach(e=>e.onmousedown=ev=>{ev.preventDefault();pick(+e.dataset.i)})}
+function pick(i){const n=hits[i];if(!n)return;Q.value="";R.classList.remove("show");Q.blur();select(n)}
+Q.addEventListener("input",runSearch);
+Q.addEventListener("keydown",e=>{if(e.key==="ArrowDown"||e.key==="ArrowUp"){e.preventDefault();hi=(hi+(e.key==="ArrowDown"?1:-1)+hits.length)%Math.max(1,hits.length);R.querySelectorAll(".res").forEach((r,j)=>r.classList.toggle("on",j===hi))}
+ else if(e.key==="Enter")pick(hi);else if(e.key==="Escape"){Q.value="";R.classList.remove("show");Q.blur()}});
+Q.addEventListener("blur",()=>setTimeout(()=>R.classList.remove("show"),120));
+
+/* ---------- buttons & keys ---------- */
+const sb=$("#snd");const setSnd=()=>sb.textContent=muted?"🔇":"🔊";setSnd();
+sb.onclick=()=>{muted=!muted;setSnd();try{localStorage.setItem("rmm-muted",muted?"1":"0")}catch(e){}if(!muted)sPop(1);toast(muted?"Sound off":"Sound on",1200)};
+$("#rst").onclick=()=>{N.forEach(n=>{n.hx=n.h0x;n.hy=n.h0y});sel?select(sel,true):fitAll();sDrop();toast("Layout reset",1200)};
+$("#zin").onclick=()=>zoomAt(area().x+area().w/2,area().y+area().h/2,1.3);
+$("#zout").onclick=()=>zoomAt(area().x+area().w/2,area().y+area().h/2,1/1.3);
+$("#zfit").onclick=()=>{sel?deselect():fitAll()};
+addEventListener("keydown",e=>{
+ if(document.activeElement===Q)return;
+ if(e.key==="/"||(e.key==="k"&&(e.ctrlKey||e.metaKey))){e.preventDefault();Q.focus();return}
+ if(e.key==="Escape"){deselect();return}
+ if(e.key==="Enter"&&document.activeElement&&document.activeElement._n){select(document.activeElement._n);return}
+ const i=sel?ORDER.indexOf(sel):-1;
+ if(e.key==="ArrowRight"||e.key==="ArrowDown"){e.preventDefault();select(ORDER[(i+1)%ORDER.length])}
+ if(e.key==="ArrowLeft"||e.key==="ArrowUp"){e.preventDefault();select(ORDER[(i-1+ORDER.length)%ORDER.length])}
+ if(e.key==="+"||e.key==="=")$("#zin").click();if(e.key==="-")$("#zout").click();
+});
+addEventListener("resize",()=>{sel?select(sel,true):fitAll()});
+
+/* ---------- pointer: drag nodes, pan, pinch, wheel ---------- */
+const nodeAt=e=>{const g=e.target.closest&&e.target.closest(".node");return g?g._n:null};
+stage.addEventListener("pointerdown",e=>{
+ ac();pointers.set(e.pointerId,{x:e.clientX,y:e.clientY});stage.setPointerCapture(e.pointerId);
+ if(pointers.size===2){const [a,b]=[...pointers.values()];const mx=(a.x+b.x)/2,my=(a.y+b.y)/2;pinch={d:Math.hypot(a.x-b.x,a.y-b.y),k:cam.k,w:toWorld(mx,my)};if(drag){drag.n.hx=drag.n.x;drag.n.hy=drag.n.y}drag=null;down=null;return}
+ const n=nodeAt(e);
+ if(n){const w=toWorld(e.clientX,e.clientY);down={n,sx:e.clientX,sy:e.clientY,ox:n.x-w.x,oy:n.y-w.y,moved:false}}
+ else down={pan:true,sx:e.clientX,sy:e.clientY,cx:cam.x,cy:cam.y,moved:false};
+});
+stage.addEventListener("pointermove",e=>{
+ if(pointers.has(e.pointerId))pointers.set(e.pointerId,{x:e.clientX,y:e.clientY});
+ if(pinch&&pointers.size>=2){const [a,b]=[...pointers.values()];const d=Math.hypot(a.x-b.x,a.y-b.y),mx=(a.x+b.x)/2,my=(a.y+b.y)/2;
+  const k=Math.min(2.6,Math.max(.2,pinch.k*d/pinch.d));cam.k=tgt.k=k;cam.x=tgt.x=mx-pinch.w.x*k;cam.y=tgt.y=my-pinch.w.y*k;return}
+ if(!down){const n=nodeAt(e);if(n!==hover){hover=n}return}
+ const dx=e.clientX-down.sx,dy=e.clientY-down.sy;
+ if(!down.moved&&Math.hypot(dx,dy)>5){down.moved=true;if(down.n){drag={n:down.n};sGrab()}else stage.classList.add("panning")}
+ if(!down.moved)return;
+ if(down.n){const n=down.n,w=toWorld(e.clientX,e.clientY),nx=w.x+down.ox,ny=w.y+down.oy,ddx=nx-n.hx,ddy=ny-n.hy;
+  n.desc.forEach(c=>{c.hx+=ddx;c.hy+=ddy});n.hx=nx;n.hy=ny;n.x=nx;n.y=ny;n.vx=n.vy=0}
+ else{cam.x=tgt.x=down.cx+dx;cam.y=tgt.y=down.cy+dy}
+});
+function up(e){
+ pointers.delete(e.pointerId);
+ if(pinch){if(pointers.size<2)pinch=null;down=null;return}
+ if(down){if(down.n){if(down.moved)sDrop();else select(down.n)}else if(!down.moved&&e.type==="pointerup")deselect()}
+ drag=null;down=null;stage.classList.remove("panning");
+}
+stage.addEventListener("pointerup",up);stage.addEventListener("pointercancel",up);
+stage.addEventListener("pointerleave",()=>{if(!down)hover=null});
+stage.addEventListener("wheel",e=>{e.preventDefault();zoomAt(e.clientX,e.clientY,Math.exp(-e.deltaY*(e.ctrlKey?.01:.0016)))},{passive:false});
+NG.addEventListener("focusin",e=>{const g=e.target.closest(".node");if(g)hover=g._n});
+
+/* ---------- animation loop ---------- */
+const T0=performance.now();let last=T0;
+function frame(now){
+ const dt=Math.min(.05,(now-last)/1000);last=now;const t=(now-T0)/1000,f=dt*60;
+ // springs: scale + opacity
+ N.forEach(n=>{const alive=t>=n.born;const target=!alive?0:(sel===n?1.13:hover===n?1.08:1)*(drag&&drag.n===n?1.06:1);
+  n.sv+=(target-n.s)*.16*f;n.sv*=Math.pow(.7,f);n.s+=n.sv*f;n.op+=(n.to-n.op)*.1*f});
+ // physics
+ N.forEach(n=>{n.fx=0;n.fy=0});
+ N.forEach(n=>{if(t<n.born)return;const hx=n.hx+Math.sin(t*.7+n.ph)*2.6,hy=n.hy+Math.cos(t*.55+n.ph)*2.6;n.fx+=(hx-n.x)*.02;n.fy+=(hy-n.y)*.02});
+ LINKS.forEach(L=>{if(t<L.c.born)return;const dx=L.c.x-L.p.x,dy=L.c.y-L.p.y,d=Math.hypot(dx,dy)||1,s=(d-L.rest)*.014/d;L.c.fx-=dx*s;L.c.fy-=dy*s;L.p.fx+=dx*s;L.p.fy+=dy*s});
+ for(let i=0;i<N.length;i++)for(let j=i+1;j<N.length;j++){const a=N[i],b=N[j];if(t<a.born||t<b.born)continue;const dx=b.x-a.x,dy=b.y-a.y,d=Math.hypot(dx,dy)||.01,mn=a.r+b.r+18;
+  if(d<mn){const s=(mn-d)*.06/d;a.fx-=dx*s;a.fy-=dy*s;b.fx+=dx*s;b.fy+=dy*s}}
+ N.forEach(n=>{if(drag&&drag.n===n)return;n.vx=(n.vx+n.fx/n.m*f)*Math.pow(.82,f);n.vy=(n.vy+n.fy/n.m*f)*Math.pow(.82,f);n.x+=n.vx*f;n.y+=n.vy*f});
+ // draw nodes
+ N.forEach(n=>{const s=Math.max(0,n.s);n.g.setAttribute("transform",`translate(${n.x.toFixed(2)},${n.y.toFixed(2)}) scale(${s.toFixed(3)})`);
+  n.g.style.opacity=s<.02?0:n.op.toFixed(3);
+  const hot=sel===n||hover===n;n.glow.setAttribute("opacity",hot?1:.5);
+  n.ring.setAttribute("opacity",sel===n?.95:0);if(sel===n)n.ring.setAttribute("stroke-dashoffset",(-t*14).toFixed(1));
+  n.chk.setAttribute("opacity",n.chkOn?1:0)});
+ // links + packets
+ LINKS.forEach(L=>{const p=L.p,c=L.c,vis=Math.min(1,Math.max(0,c.s))*Math.min(p.op,c.op);
+  const mx=(p.x+c.x)/2,my=(p.y+c.y)/2,dx=c.x-p.x,dy=c.y-p.y,qx=mx-dy*.12,qy=my+dx*.12;
+  L.el.setAttribute("d",`M${p.x.toFixed(1)} ${p.y.toFixed(1)}Q${qx.toFixed(1)} ${qy.toFixed(1)} ${c.x.toFixed(1)} ${c.y.toFixed(1)}`);
+  const lit=sel&&(sel===c||sel===p);L.el.setAttribute("stroke-opacity",(vis*(lit?.85:.32)).toFixed(3));L.el.setAttribute("stroke-width",(c.depth===1?2.4:1.6)*(lit?1.5:1));
+  L.pk.forEach(k=>{k.t+=k.sp*dt*(lit?2.2:1);if(k.t>1)k.t-=1;const u=k.t,v=1-u;
+   const x=v*v*p.x+2*v*u*qx+u*u*c.x,y=v*v*p.y+2*v*u*qy+u*u*c.y;
+   k.g.setAttribute("transform",`translate(${x.toFixed(1)},${y.toFixed(1)})`);k.g.setAttribute("opacity",(Math.sin(Math.PI*u)*vis*(lit?1:.7)).toFixed(3))})});
+ // radar ripples from the router
+ RAD.forEach((c,i)=>{const ph=(t*.28+i/3)%1,rs=Math.max(0,root.s);c.setAttribute("cx",root.x.toFixed(1));c.setAttribute("cy",root.y.toFixed(1));
+  c.setAttribute("r",(root.r*(1.05+ph*1.9)*rs).toFixed(1));c.setAttribute("opacity",((1-ph)*(1-ph)*.42*root.op*Math.min(1,rs)).toFixed(3))});
+ bursts=bursts.filter(b=>{const u=(t-(b.t0-T0/1000))/b.dur;if(u>=1){b.el.remove();return false}if(u<0){b.el.setAttribute("opacity",0);return true}
+  const e=1-Math.pow(1-u,3);b.el.setAttribute("cx",b.n.x);b.el.setAttribute("cy",b.n.y);b.el.setAttribute("r",(b.n.r*(1.1+e*1.1)).toFixed(1));b.el.setAttribute("opacity",((1-u)*.9).toFixed(3));return true});
+ // camera
+ if(!pinch&&!(down&&down.pan&&down.moved)){const e=1-Math.pow(1-.12,f);cam.x+=(tgt.x-cam.x)*e;cam.y+=(tgt.y-cam.y)*e;cam.k+=(tgt.k-cam.k)*e}
+ world.setAttribute("transform",`translate(${cam.x.toFixed(2)},${cam.y.toFixed(2)}) scale(${cam.k.toFixed(4)})`);
+ requestAnimationFrame(frame);
+}
+
+/* ---------- start ---------- */
+progress();fitAll();
+cam.k=tgt.k*.72;cam.x=innerWidth/2-root.hx*cam.k;cam.y=innerHeight/2-root.hy*cam.k;
+requestAnimationFrame(frame);
+setTimeout(()=>toast("Click a bubble to explore · drag one and its branch follows",3800),1900);
+window.__rmm={select,byId,N,cam,tgt};
+})();
+</script>
+</body>
+</html>

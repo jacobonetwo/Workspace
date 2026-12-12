@@ -1,0 +1,30 @@
+<!DOCTYPE html>
+<html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Router App Store</title>
+<style>
+body{margin:0;font:16px system-ui,sans-serif;background:#12151c;color:#e8ecf3}
+main{max-width:520px;margin:0 auto;padding:24px 16px}
+h1{font-size:26px;margin:0 0 4px}
+p.s{margin:0 0 20px;color:#8a93a6;font-size:14px}
+a.app,div.app{display:flex;align-items:center;gap:14px;background:#1c2130;border-radius:14px;padding:16px;margin:10px 0;color:inherit;text-decoration:none}
+a.app:active{background:#2a3150}
+.ic{font-size:34px;width:46px;text-align:center}
+.t{flex:1}.t b{display:block;font-size:18px}.t span{font-size:13px;color:#8a93a6}
+.tag{font-size:12px;padding:3px 9px;border-radius:99px;background:#5ee0a0;color:#0b1a12}
+.soon{opacity:.45}.soon .tag{background:#2a3150;color:#8a93a6}
+h2{font-size:13px;color:#8a93a6;text-transform:uppercase;letter-spacing:.06em;margin:24px 0 0}
+</style></head><body><main>
+<h1>Router App Store</h1>
+<p class="s">Tap an app to open it.</p>
+<a class="app" href="/adblock.html"><div class="ic">🛡️</div><div class="t"><b>Ad Blocker</b><span id="ab">Always on</span></div><div class="tag">Installed</div></a>
+<a class="app" href="/pong/"><div class="ic">🏓</div><div class="t"><b>Pong</b><span>Two players, two phones</span></div><div class="tag">Installed</div></a>
+<a class="app" href="/pet/"><div class="ic">🐢</div><div class="t"><b>The Tortoise</b><span>Eats ads, argues about it</span></div><div class="tag">Installed</div></a>
+<h2>Coming soon</h2>
+<div class="app soon"><div class="ic">👾</div><div class="t"><b>Doom</b><span>Loaded from the PC into RAM</span></div><div class="tag">Soon</div></div>
+<div class="app soon"><div class="ic">🍄</div><div class="t"><b>NES Emulator</b><span>Loaded from the PC into RAM</span></div><div class="tag">Soon</div></div>
+</main>
+<script>
+var x=new XMLHttpRequest();x.open("GET","/cgi-bin/adblock?action=stats");
+x.onload=function(){try{var s=JSON.parse(x.responseText);
+document.getElementById("ab").textContent=s.paused?"Paused":s.today+" ads blocked today"}catch(e){}};x.send();
+</script></body></html>

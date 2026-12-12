@@ -1,0 +1,6 @@
+# Never block these (and their subdomains). One domain per line.
+apple.com
+icloud.com
+netflix.com
+youtube.com
+hulu.com

@@ -1,0 +1,354 @@
+<!DOCTYPE html>
+<!--
+  AI PONG - two AIs teach themselves to play Pong.
+
+  Nobody tells them HOW to play. They only get:
+    - EYES:     a rough description of where the ball is
+    - CONTROLS: move left, stay, or move right
+    - REWARDS:  +1 when they hit the ball, -1 when they miss it, +100 when they win the point
+
+  At first they move randomly. Over thousands of points they remember which
+  moves led to rewards, and slowly turn into good players.
+  The method is called Q-LEARNING.
+-->
+<html><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>AI Pong</title>
+<style>
+/* black page, no scroll bars */
+html,body{margin:0;height:100%;background:#000;color:#fff;font:14px sans-serif;overflow:hidden}
+/* the game is drawn on this canvas, centred on the page */
+canvas{display:block;margin:0 auto}
+/* the stats box in the top-left corner */
+#hud{position:fixed;top:8px;left:8px;line-height:1.5;background:rgba(0,0,0,.6);padding:8px 10px;border-radius:8px}
+#hud button{font:inherit;margin:4px 4px 0 0;padding:4px 10px;border:0;border-radius:5px;background:#333;color:#fff}
+#hud button.on{background:#2a7}   /* the speed button that's currently picked turns green */
+</style></head><body>
+
+<!-- the court -->
+<canvas id="c"></canvas>
+
+<!-- the stats box + speed buttons. data-s is the speed: 1, 10, 200, or -1 which means "MAX" -->
+<div id="hud">
+  <div id="stats"></div>
+  <button data-s="1" class="on">1x</button><button data-s="10">10x</button><button data-s="200">200x</button><button data-s="-1">MAX</button>
+</div>
+
+<script>
+// =====================================================================
+// SETTINGS
+// All the numbers that control the game and the learning live here.
+// Try changing one, save, and refresh to see what happens!
+// =====================================================================
+
+// The court is measured in "units", not pixels: 100 wide and 150 tall.
+// (The screen code at the bottom stretches it to fit your window.)
+var W=100, H=150;          // court width and height
+var PW=20, PH=3, R=2.2;    // paddle width, paddle thickness, ball radius
+var P1Y=142, P2Y=8;        // how far down the court each paddle sits (bottom paddle near 150, top near 0)
+var SPEED=60;              // how fast a paddle moves at the START of each point, in units per second
+var TOP_SPEED=400;         // the ball's up/down speed creeps toward this but never quite reaches it.
+                           //   Tested: a PERFECT player never misses up to 400, starts slipping at 450, fails at 500.
+                           //   So 400 = just about possible to keep a rally going forever, if you're good enough.
+var SCORE_REWARD=100;      // reward for winning a point (the other AI missed). Hits are worth +1, a miss -1.
+                           //   A big score reward teaches them to ATTACK (aim where the other can't reach),
+                           //   not just keep the rally going. 0 = they only care about hitting.
+var CLIMB=0.08;            // each hit closes 8% of the gap between the ball's speed and TOP_SPEED.
+                           //   Fast at first (55 -> 83 on the first hit), slower and slower near the top.
+                           //   Bigger = gets fast sooner. Smaller = longer warm-up.
+var DT=1/60;               // one game "step" = 1/60 of a second. The whole game moves forward in these tiny steps
+var THINK=2;               // the AIs make a new decision every 2 steps = 30 decisions per second (like reaction time)
+                           //   Tested: 2 doubled the average rally vs 3. 1 costs much more computing and added nothing.
+
+// The 3 learning settings:
+var ALPHA=0.1;             // LEARNING RATE. How much of a mistake it fixes each time (0.1 = 10%).
+                           //   Bigger = learns faster but jumpier. Smaller = slower but steadier.
+var GAMMA=0.97;            // FUTURE VALUE. How much it cares about rewards that come later.
+                           //   0 = only cares about right now. Close to 1 = plans ahead.
+var eps=1;                 // EXPLORING ("epsilon"). The chance it picks a RANDOM move instead of its best one.
+                           //   Starts at 1 (= 100% random) because at first it knows nothing.
+                           //   It shrinks after every point, so it slowly switches from guessing to using what it learned.
+
+// =====================================================================
+// GAME
+// The ball, the walls and the paddles. This part is the same physics as
+// your normal Pong game - it knows nothing about AI.
+// =====================================================================
+
+// g holds everything about the game right now:
+//   bx, by = ball position          vx, vy = ball speed (units per second, + is right/down)
+//   p1, p2 = bottom/top paddle x    wait   = seconds left before the ball launches
+//   ps     = how fast the paddles can move right now (goes up with every hit)
+var g={bx:50,by:75,vx:0,vy:0,p1:50,p2:50,wait:0,ps:SPEED};   // ps = paddle speed right now
+
+// clamp keeps a number between a minimum and a maximum.
+// Example: clamp(120, 0, 100) gives 100. Used to stop paddles leaving the court, speeds getting crazy, etc.
+function clamp(v,a,b){return v<a?a:v>b?b:v}
+
+// Put the ball in the middle, stopped, and wait half a second before launching.
+// Paddle speed goes back to normal at the start of every point.
+function serve(){g.bx=50;g.by=75;g.vx=g.vy=0;g.wait=0.5;g.ps=SPEED}
+
+// Launch the ball: straight up or down (random), with a random sideways drift.
+//   Math.random() gives a number between 0 and 1.
+//   (Math.random()<.5 ? 1 : -1) is a coin flip: 1 (down) or -1 (up).
+//   (Math.random()*2-1) gives a number between -1 and 1, so the drift is between -25 and 25.
+function launch(){g.vy=(Math.random()<.5?1:-1)*55; g.vx=(Math.random()*2-1)*25}
+
+// ---------- HARD-SHOT CHECKER (only for the stats - the AIs never see this) ----------
+// Works out where the ball will cross height y, including bounces off the side walls.
+// Trick: imagine the court mirrored over and over at each wall, let the ball fly straight,
+// then fold the answer back into the real court.
+function landX(y){
+  var t=(y-g.by)/g.vy;                       // time until the ball reaches that height
+  var x=g.bx+g.vx*t;                         // where it would be with no walls
+  var lo=R, w=W-2*R;                         // the space the ball's centre can move in
+  x=(x-lo)%(2*w); if(x<0) x+=2*w;            // fold into one "there and back" stretch
+  return lo+(x>w?2*w-x:x)}                   // the second half of the stretch is the bounce coming back
+
+// Called right after a hit: how HARD is this shot for the other paddle?
+//   reach = how far the other paddle could move before the ball arrives (its speed x the time)
+//   gap   = how far its edge actually needs to move to get to where the ball will land
+//   gap / reach = what fraction of its reach it needs. 0 = ball comes straight to it, 1 = only just possible.
+// In our game a paddle can ALWAYS get there in time (we made it fair), so no shot is impossible -
+// but a shot that needs more than 30% of the reach is a HARD SHOT: it forces a big, quick move.
+// If the +10 score reward teaches the AIs to attack, the share of hard shots should go up.
+function checkShot(oppX,oppY){
+  var t=(oppY-g.by)/g.vy;
+  var gap=Math.abs(landX(oppY)-oppX)-(PW/2+R);
+  var hard=gap/(g.ps*t)>0.3;
+  hardShots.push(hard?1:0); if(hardShots.length>500) hardShots.shift()}   // keep the last 500 hits
+
+// Check if a paddle hits the ball. If it does, bounce the ball and return true.
+//   p   = the paddle's x position (its centre)
+//   y   = the paddle's height on the court
+//   dir = 1 for the bottom paddle (ball comes DOWN to it), -1 for the top paddle (ball comes UP)
+function paddle(p,y,dir){
+  // g.vy*dir is positive only when the ball is moving TOWARD this paddle. If it's moving away, no hit.
+  if(g.vy*dir<=0) return false;
+  // face = the surface of the paddle that faces the middle of the court
+  var face=y-dir*PH/2;
+  // is the ball touching the paddle up/down-wise? (the formula is flipped for the top paddle)
+  var touching=dir==1 ? g.by+R>=face && g.by-R<=y+PH/2 : g.by-R<=face && g.by+R>=y-PH/2;
+  // ...and is it within the paddle's width left/right-wise? If either is no, it's a miss (for now).
+  if(!touching || Math.abs(g.bx-p)>PW/2+R) return false;
+  // It's a hit!
+  g.by=face-dir*R;                                      // put the ball exactly on the paddle's face (so it can't get stuck inside)
+  // SPEED-UP CURVE: close CLIMB (8%) of the gap to TOP_SPEED. Like a car that accelerates hard at first,
+  // then less and less as it nears its top speed. Example: 55 -> 83 -> 108 -> 132 -> ... -> 399.9
+  var oldSpeed=Math.abs(g.vy), newSpeed=oldSpeed+(TOP_SPEED-oldSpeed)*CLIMB;
+  g.vy=-dir*newSpeed;                                   // bounce back toward the other side, a bit faster
+  g.ps=SPEED*newSpeed/55;                               // paddles speed up by the same amount as the ball, so it stays fair
+  g.vx=g.vx*newSpeed/oldSpeed;                          // sideways speed scales up too, so the angles stay the same
+  g.vx=g.vx+(g.bx-p)/(PW/2)*25;                         // hitting with the EDGE of the paddle adds sideways speed:
+                                                        //   (g.bx-p)/(PW/2) is -1 at the left edge, 0 at the centre, +1 at the right edge
+  g.vx=clamp(g.vx,-0.65*newSpeed,0.65*newSpeed);       // but never more sideways than 65% of the up/down speed
+  return true}
+
+// =====================================================================
+// THE AI
+// This is the part that learns. Both AIs use exactly the same code,
+// but each has its own separate memory.
+// =====================================================================
+
+// Make a new AI.
+//   y, dir  = which paddle it controls (same meaning as in paddle() above)
+//   Q       = its MEMORY. Starts empty = it knows nothing.
+//             It will fill up like:  Q["-2,1,1,0,0,1"] = [0.8, -0.1, -0.5]
+//             meaning: "in situation -2,1,1,0,0,1 the scores for LEFT, STAY, RIGHT are 0.8, -0.1, -0.5"
+//             (so here it has learned that moving LEFT works best)
+//   prevS   = the last situation it was in   (null = nothing yet)
+//   prevA   = the last move it made: 0 = left, 1 = stay, 2 = right
+//   r       = reward it has collected since its last decision
+function makeAI(y,dir){return {y:y,dir:dir,Q:{},prevS:null,prevA:1,r:0}}
+var bot=makeAI(P1Y,1), topAI=makeAI(P2Y,-1);    // bottom AI and top AI
+// (it's called topAI, not top, because "top" is already a built-in word in browsers)
+
+// ---------- LOOK ----------
+// The AI can't use exact numbers like "ball at x=63.27" - it would never see the exact same
+// situation twice, so it could never learn from experience. Instead we sort everything into a
+// few rough "buckets" and join them into a short label, like "-2,1,1,0,0,1". That label is a SITUATION.
+function state(ai,p){
+  // 1. Is the ball to my left or right, and how much?
+  //    Distance divided into chunks of 6 units, rounded, and kept between -4 and 4 = 9 possibilities.
+  //    -4 = far to my left ... 0 = right in front of me ... 4 = far to my right
+  var dx=clamp(Math.round((g.bx-p)/6),-4,4);
+  // 2. How far away is the ball (up/down)? Chunks of 25 units, 0 to 5 = 6 possibilities. 0 = very close.
+  var dist=clamp(Math.floor(Math.abs(ai.y-g.by)/25),0,5);
+  // 3. Is the ball heading toward me? 1 = yes, 0 = no.
+  var coming=g.vy*ai.dir>0?1:0;
+  // 4. Is the ball drifting sideways? -1 = left, 0 = (almost) straight, 1 = right.
+  var side=g.vx<-5?-1:g.vx>5?1:0;
+  // 5. How close is the BALL to a wall? -1 = near the left wall, 0 = in the middle area, 1 = near the right wall.
+  //    "Near" means within 20 units of the wall (the court is 100 wide).
+  //    Together with "side" (which way it's drifting), this tells the AI when a BOUNCE is coming:
+  //    a ball near the left wall drifting left is about to bounce back to the right.
+  var wall=g.bx<20?-1:g.bx>W-20?1:0;
+  // 6. Where is my OPPONENT? -1 = left third of the court, 0 = middle third, 1 = right third.
+  //    Without this, the AI can't learn to aim AWAY from the other paddle - and that's
+  //    how you win points (and earn the SCORE_REWARD).
+  var opp=ai===bot?g.p2:g.p1;                       // the other paddle's x position
+  var oppZone=opp<W/3?-1:opp>W*2/3?1:0;
+  // Join them into one label. 9 x 6 x 2 x 3 x 3 x 3 = 2916 possible situations.
+  return dx+','+dist+','+coming+','+side+','+wall+','+oppZone}
+
+// Look up the scores for a situation in the AI's memory.
+// If it has never seen this situation, create it with scores [0, 0, 0] = "no idea yet".
+// (The || means: use ai.Q[s] if it exists, otherwise make a new one.)
+function q(ai,s){return ai.Q[s]||(ai.Q[s]=[0,0,0])}
+
+// ---------- CHOOSE ----------
+// Pick a move: 0 = left, 1 = stay, 2 = right.
+function choose(ai,s){
+  // EXPLORE: with chance eps, pick a totally random move. This is how it discovers new things.
+  if(Math.random()<eps) return Math.floor(Math.random()*3);
+  // OTHERWISE use what it learned: pick the move with the highest score.
+  // sc = the three scores. If left beats both others, pick left (0).
+  // Otherwise, if right beats stay, pick right (2). Otherwise stay (1).
+  // (When all scores are equal, like [0,0,0], it stays still.)
+  var sc=q(ai,s); return sc[0]>sc[1]&&sc[0]>sc[2]?0:sc[2]>sc[1]?2:1}
+
+// ---------- LEARN ----------
+// Look back at the LAST move and update its score, now that we can see how it turned out.
+//   s = the situation the AI is in now (or null if the point just ended)
+function learn(ai,s){
+  if(ai.prevS===null) return;          // no last move yet (start of a point) = nothing to learn from
+  var old=q(ai,ai.prevS);              // the scores for the situation it was in last time
+  // FUTURE: the best score it can get from where it is NOW. GAMMA shrinks it a bit ("later is worth a bit less").
+  // If the point is over (s is null), there is no future, so it's 0.
+  // (Math.max.apply(null, list) just finds the biggest number in a list.)
+  var future=s===null?0:GAMMA*Math.max.apply(null,q(ai,s));
+  // ===== THE LEARNING RULE =====
+  //   new score = old score + ALPHA * (reward + future - old score)
+  //
+  //   ai.r + future            = what that move turned out to be worth
+  //   ... - old[ai.prevA]      = how wrong its old guess was (positive = better than it thought)
+  //   ALPHA * ...              = only fix 10% of the mistake, so one lucky moment doesn't fool it
+  //   +=                       = add that small fix to its memory
+  old[ai.prevA]+=ALPHA*(ai.r+future-old[ai.prevA]);
+  ai.r=0}                              // reward has been "used up", start collecting again
+
+// ---------- THINK ----------
+// One decision. Called 20 times a second for each AI.
+function think(ai,p){
+  var s=state(ai,p);                   // 1. LOOK at the game
+  learn(ai,s);                         // 2. LEARN from how the last move went
+  ai.prevS=s; ai.prevA=choose(ai,s);   // 3. CHOOSE the next move, and remember it to learn from next time
+  return ai.prevA}
+
+// =====================================================================
+// ONE STEP
+// Everything that happens in 1/60 of a second of game time.
+// =====================================================================
+
+// Stats for the screen:
+//   points  = how many points have been played
+//   rally   = hits in the current rally       rallies = the last 50 rally lengths (for the average)
+//   longest = longest rally ever              steps   = how many steps have run (used for THINK timing)
+//   a1, a2  = the bottom/top AI's current move (they keep doing it until they think again)
+var points=0, rally=0, rallies=[], longest=0, steps=0, a1=1, a2=1, fastest=0;   // fastest = top ball speed ever reached
+var hardShots=[];          // for the last 500 hits: 1 = hard shot, 0 = easy shot
+
+// Someone missed. loser = the AI that missed.
+function endPoint(loser){
+  loser.r-=1;                                   // REWARD: -1 for missing
+  var winner=loser===bot?topAI:bot;             // whoever didn't miss...
+  winner.r+=SCORE_REWARD;                       // REWARD: +100 for scoring the point
+  learn(bot,null); learn(topAI,null);           // both AIs learn one last time. null = "the point is over, no future"
+  bot.prevS=topAI.prevS=null;                   // forget the last move, so the next point starts fresh
+  rallies.push(rally); if(rallies.length>50) rallies.shift();   // save this rally length, keep only the last 50
+  longest=Math.max(longest,rally); rally=0; points++;
+  fastest=Math.max(fastest,Math.hypot(g.vx,g.vy));
+  eps=Math.max(0.02,eps*0.997);                 // explore a little less: 0.3% less each point, but never below 2%
+  serve()}
+
+function step(){
+  // Every THINK steps (steps % THINK means "remainder after dividing" - it's 0 every THINK-th step), both AIs decide.
+  if(steps++%THINK==0){ a1=think(bot,g.p1); a2=think(topAI,g.p2) }
+  // Move the paddles. The move is 0, 1 or 2, so (move - 1) is -1 (left), 0 (stay) or +1 (right).
+  // Distance per step = speed x time. clamp stops them going off the edges.
+  // g.ps is the paddle speed right now - it grows with every hit in the rally.
+  g.p1=clamp(g.p1+(a1-1)*g.ps*DT,PW/2,W-PW/2);
+  g.p2=clamp(g.p2+(a2-1)*g.ps*DT,PW/2,W-PW/2);
+  // Waiting to serve? Count down, launch when the time runs out, and skip the ball stuff this step.
+  if(g.wait>0){ g.wait-=DT; if(g.wait<=0) launch(); return }
+  // A very fast ball could jump right over a paddle in one step ("tunnelling").
+  // So we split the step into smaller pieces, each moving the ball at most 2 units.
+  // n = how many pieces. A slow ball needs 1; a ball 10x faster needs about 10.
+  // (Capped at 500 so the computer can't get stuck - by then the ball crosses the court in 1/1000 of a second.)
+  var n=Math.min(500,Math.max(1,Math.ceil(Math.max(Math.abs(g.vx),Math.abs(g.vy))*DT/2)));
+  for(var k=0;k<n;k++){
+    // Move the ball a small piece: new position = old position + speed x (a fraction of the step's time).
+    g.bx+=g.vx*DT/n; g.by+=g.vy*DT/n;
+    // Side walls: if the ball goes past the left or right edge, put it back and flip its sideways direction.
+    if(g.bx<R){g.bx=R;g.vx=-g.vx} if(g.bx>W-R){g.bx=W-R;g.vx=-g.vx}
+    // Paddle hits. REWARD: +1 for the AI that hit it.
+    if(paddle(g.p1,P1Y,1)) {bot.r+=1;rally++;checkShot(g.p2,P2Y)}    // after each hit: can the other one reach it?
+    if(paddle(g.p2,P2Y,-1)){topAI.r+=1;rally++;checkShot(g.p1,P1Y)}
+    // Ball went off the bottom = bottom AI missed. Off the top = top AI missed.
+    if(g.by>H+R){ endPoint(bot); return } else if(g.by<-R){ endPoint(topAI); return }
+  }}
+
+// =====================================================================
+// SCREEN
+// Drawing only. None of this affects the game or the learning.
+// =====================================================================
+var cv=document.getElementById('c'), cx=cv.getContext('2d'), scale=1;   // cx is the "pen" we draw with
+
+// Make the court as big as fits the window. scale = how many pixels one game unit is.
+function resize(){var w=Math.min(innerWidth,innerHeight*W/H); cv.width=w; cv.height=w*H/W; scale=w/W}
+resize(); addEventListener('resize',resize);   // also redo it whenever the window changes size
+
+function draw(){
+  cx.fillStyle='#000'; cx.fillRect(0,0,cv.width,cv.height);   // black background
+  // Paddles: rectangles centred on their x. Multiply by scale to turn game units into pixels.
+  cx.fillStyle='#fc6'; cx.fillRect((g.p2-PW/2)*scale,(P2Y-PH/2)*scale,PW*scale,PH*scale);   // top = orange
+  cx.fillStyle='#6cf'; cx.fillRect((g.p1-PW/2)*scale,(P1Y-PH/2)*scale,PW*scale,PH*scale);   // bottom = blue
+  // Ball: a white circle (0 to 7 is just over a full circle in radians)
+  cx.fillStyle='#fff'; cx.beginPath(); cx.arc(g.bx*scale,g.by*scale,R*scale,0,7); cx.fill();
+  // Average of the last 50 rallies (add them all up, divide by how many)
+  var avg=rallies.length?rallies.reduce(function(a,b){return a+b},0)/rallies.length:0;
+  document.getElementById('stats').innerHTML=
+    'Points: '+points+'<br>'+
+    'Avg rally: <b>'+avg.toFixed(1)+'</b><br>'+
+    'Longest: '+longest+'<br>'+
+    'Exploring: '+Math.round(eps*100)+'%<br>'+
+    'Ball speed now: '+Math.round(Math.hypot(g.vx,g.vy))+' (fastest: '+Math.round(fastest)+')<br>'+
+    'Hard shots: <b>'+(hardShots.length?Math.round(hardShots.reduce(function(a,b){return a+b},0)/hardShots.length*100):0)+'%</b> of hits<br>'+
+    'Speed: '+realSpeed.toLocaleString()+'x'}
+
+// Speed buttons: when one is clicked, set speed to its data-s number and turn only that button green.
+var speed=1;
+document.querySelectorAll('#hud button').forEach(function(b){b.onclick=function(){
+  speed=+b.dataset.s; document.querySelectorAll('#hud button').forEach(function(x){x.classList.toggle('on',x==b)})}});
+
+// =====================================================================
+// MAIN LOOP
+// The browser calls loop() about 60 times a second (every time the screen refreshes).
+// Each time, we run some game steps, then draw ONE picture.
+// Fast-forward just means: run lots of steps before drawing.
+// Every step is always exactly 1/60 s of game time, so the game plays the same at any speed.
+// =====================================================================
+var last=performance.now(), acc=0, stepCount=0, realSpeed=0, speedT=last;
+//   last      = time of the previous loop (in milliseconds)
+//   acc       = game time we "owe" - how many seconds of game still need to be stepped
+//   stepCount = steps since the last speed measurement    realSpeed = the measured speed shown on screen
+function loop(now){
+  if(speed<0){
+    // MAX: run steps (200 at a time) for 12 milliseconds, then stop to draw.
+    // A screen refresh is about 16 ms, so this uses almost all the computer's time without freezing the page.
+    var t0=performance.now();
+    while(performance.now()-t0<12){ for(var i=0;i<200;i++) step(); stepCount+=200 }
+  } else {
+    // Normal speeds: real time since last loop x speed = game time to catch up on.
+    // (Math.min(.1, ...) stops a huge jump if the tab was hidden for a while.)
+    acc+=Math.min(.1,(now-last)/1000)*speed;
+    while(acc>=DT){ step(); acc-=DT; stepCount++ }   // run steps until we've caught up
+  }
+  last=now;
+  // Once a second, work out how fast we're really going: game seconds played per real second.
+  if(now-speedT>1000){ realSpeed=Math.round(stepCount*DT/((now-speedT)/1000)); stepCount=0; speedT=now }
+  draw(); requestAnimationFrame(loop)}   // draw, then ask the browser to call loop() again next refresh
+
+serve(); requestAnimationFrame(loop);    // START: serve the first ball and begin the loop
+</script></body></html>

@@ -1,0 +1,136 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Router idea map</title>
+<style>
+:root{--bg:#14141a;--card:#1d1d25;--line:#3a3a46;--text:#ecebf2;--muted:#9a99a8;--purple:#7F77DD;--pbg:#2a2650;--teal:#1D9E75;--tbg:#0f3a2e;--amber:#EF9F27;--abg:#45300c;--gray:#6b6a72;--gbg:#26262d}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--text);font:15px/1.6 "Segoe UI",system-ui,sans-serif}
+.wrap{max-width:1000px;margin:0 auto;padding:24px 20px 40px}
+h1{font-size:22px;font-weight:500;margin:0 0 4px}
+.sub{color:var(--muted);margin:0 0 16px}
+.bar{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-bottom:12px;font-size:13px;color:var(--muted)}
+button{font:inherit;font-size:13px;color:var(--text);background:transparent;border:1px solid var(--line);border-radius:8px;padding:5px 14px;cursor:pointer}
+button.on{background:#2c2c38}
+.key{margin-left:auto;display:flex;gap:14px}
+.key i{display:inline-block;width:10px;height:10px;border-radius:3px;margin-right:5px;vertical-align:-1px}
+svg{width:100%;height:auto;display:block}
+.pill{cursor:pointer}
+.pill rect{transition:stroke-width .15s}
+.pill:hover rect{stroke-width:1.6}
+.pill.sel rect{stroke-width:2.4}
+.pill.dim{opacity:.25}
+#panel{margin-top:14px;background:var(--card);border-radius:12px;padding:16px 20px;min-height:120px}
+#pt{font-size:18px;font-weight:500}
+#ps{font-size:12px;padding:2px 10px;border-radius:8px;margin-left:10px}
+#pd{margin:8px 0 10px;color:#c9c8d4}
+.chip{display:inline-block;font-size:12px;padding:3px 10px;margin:0 6px 6px 0;border-radius:8px;border:1px solid var(--line);cursor:pointer;color:var(--muted)}
+.chip:hover{color:var(--text)}
+</style>
+</head>
+<body>
+<div class="wrap">
+<h1>Jacob's router idea map</h1>
+<p class="sub">Every idea from your list. Click one to see what it is and what it connects to.</p>
+<div class="bar">
+<button class="fb on" data-f="all">All ideas</button>
+<button class="fb" data-f="built">Built</button>
+<button class="fb" data-f="idea">Not started</button>
+<span class="key"><span><i style="background:var(--teal)"></i>Built</span><span><i style="background:var(--amber)"></i>In progress</span><span><i style="background:var(--gray)"></i>Idea</span></span>
+</div>
+<svg id="m" viewBox="0 0 680 800"><g id="lk"></g><g id="nodes"></g></svg>
+<div id="panel">
+<span id="pt"></span><span id="ps"></span>
+<p id="pd"></p>
+<div id="pl"></div>
+</div>
+</div>
+<script>
+const D=[
+["First up",[
+["Ad blocker","built","Blocks about 3,500 ad and tracker domains for every device on your Wi-Fi by refusing their DNS lookups. Mostly aimed at ads in free iPhone games. Stored compressed in flash and switched on at boot.",["Dashboard","Router pet","AI ad hunter","Missed-ads checker","LED blink","Weekly list updates"]],
+["Dashboard","built","The page at 192.168.2.1/adblock.html. Big ads-blocked-today number, pause button, 30-day graph, per-device totals and top blocked domains.",["Ad blocker","App store menu","Router pet"]],
+["Reboot-safe history","progress","Saves the 30-day history to flash once a day so the graph survives a reboot. Written on your PC but not yet put on the router.",["Dashboard"]],
+["Missed-ads checker","idea","The router sends the list of sites it allowed to your PC, which checks them against a huge blocklist and flags ads that slipped through.",["Ad blocker","AI ad hunter"]],
+["LED blink","idea","Flash one of the router's lights every time an ad gets blocked.",["Ad blocker"]],
+["Weekly list updates","idea","Your PC rebuilds the blocklist each week and pushes it to the router.",["Ad blocker"]],
+["Pong","built","Two-player Pong played from two phones on the router's Wi-Fi, with a scoreboard kept on the router.",["App store menu","Chess opponent"]],
+["App store menu","built","The menu page with a button per app. Ad blocker and Pong are installed. The plan is for bigger apps to load from your PC into RAM one at a time.",["Pong","Dashboard","Doom","NES emulator"]],
+["Router pet","idea","A Tamagotchi creature that eats blocked ads. Fat and happy when lots get blocked, hungry when it's quiet, sulky when paused, and crowned at 10,000.",["Ad blocker","Dashboard","Talking router"]]]],
+["Games and shows",[
+["Doom","idea","The router runs Doom itself and streams each frame as a small image to your phone. Buttons on the page send your moves back. About 10 to 15 frames a second.",["NES emulator","Evolving Doom brains","App store menu"]],
+["NES emulator","idea","Super Mario and friends, using the same frame-streaming setup as Doom, in full colour.",["Doom","App store menu"]],
+["Star Wars in text","idea","The famous ASCII-art version of A New Hope, watched over telnet. Tiny and easy.",["Films as text art"]],
+["Films as text art","idea","Your PC turns any video into text frames, the router serves them, and your phone plays the soundtrack in sync.",["Star Wars in text"]],
+["Joke-of-the-day Wi-Fi","idea","A second Wi-Fi network whose name changes every morning to a new joke, 32 characters max.",[]]]],
+["Background",[
+["Bitcoin lottery miner","idea","The router tries to solve a whole Bitcoin block at lowest priority. Lottery-level odds, with a page showing a chance-of-winning number with lots of zeros.",["Doom"]],
+["Hacker honeypot","idea","The router acts as bait on the internet so you can watch real break-in attempts, on a separate network.",["Public website"]]]],
+["Fun extras",[
+["Talking router","idea","SAM, the old Commodore 64 voice, plus a tiny speaker. Unlocks several other ideas.",["Router pet","Dial-up welcome","ISS alert","Radio DJ"]],
+["Chess opponent","idea","A small chess engine you play against from your phone.",["Pong"]],
+["ELIZA chatbot","idea","The original 1966 AI therapist program.",["AI storyteller"]],
+["Wi-Fi theremin","idea","Your phone's signal strength becomes a tone. Wave the phone around to make music.",[]],
+["Public website","idea","A real site on the internet served from your router.",["Hacker honeypot"]],
+["Dial-up welcome","idea","The screeching modem sound plays whenever a device joins.",["Talking router"]],
+["Router cluster","idea","Several old routers chained into a tiny supercomputer.",["Ray tracer","Pi digits"]],
+["Game of Life","idea","Conway's simulation running on a live page.",["Digital life soup"]],
+["ISS alert","idea","Works out when the space station passes over and announces it in the robot voice.",["Talking router"]],
+["Radio DJ","idea","Streams music from your PC to every phone with spoken DJ links.",["Talking router"]],
+["Presence tracker","idea","An earlier idea saved for later: notice which phones are home.",[]]]],
+["Brainy stuff",[
+["AI storyteller","idea","A real language model of about 260,000 parameters, under 1 MB, writing children's stories word by word.",["ELIZA chatbot","Robot language"]],
+["Handwriting reader","idea","Draw a digit on your phone and a tiny neural network on the router guesses it.",["AI ad hunter"]],
+["Ray tracer","idea","The router spends hours rendering one shiny 3D picture.",["Router cluster"]],
+["Pi digits","idea","Calculates pi toward a million digits with a live progress counter.",["Router cluster"]],
+["Cube solver","idea","Scramble a virtual Rubik's cube on your phone and the router solves it.",[]],
+["AI ad hunter","idea","A model that learns what ad-server names look like, catching new ad networks no list knows about yet.",["Ad blocker","Missed-ads checker","Handwriting reader"]]]],
+["Evolution lab",[
+["Evolution simulator","idea","2D creatures with digital DNA and tiny brains breed and mutate until they learn to walk, swim or race. Inspired by Karl Sims.",["Evolving Doom brains","Digital life soup"]],
+["Evolving Doom brains","idea","Tiny neural networks play Doom and the best ones breed. Weeks or months on the router. The final boss of the list.",["Doom","Evolution simulator"]],
+["Digital life soup","idea","Self-copying programs in memory, based on Tierra. Parasites and defences appear on their own.",["Evolution simulator","Game of Life"]],
+["Evolved antenna","idea","Evolve an antenna design in simulation, then bend the winner out of wire and test it.",[]],
+["Robot language","idea","Two little AIs with no shared words evolve their own language.",["AI storyteller"]]]]
+];
+const ST={built:["#0f3a2e","#1D9E75","#bff0dc"],progress:["#45300c","#EF9F27","#ffe3b3"],idea:["#26262d","#55545c","#d6d5de"]};
+const SL={built:["Built","#0f3a2e","#7fe0b8"],progress:["In progress","#45300c","#ffc56b"],idea:["Idea","#2c2c34","#b5b4bf"]};
+const NS="http://www.w3.org/2000/svg",svg=document.getElementById("m"),G=document.getElementById("nodes"),LK=document.getElementById("lk");
+const P={};let y=16;const bands=[];
+function el(t,a,p){const e=document.createElementNS(NS,t);for(const k in a)e.setAttribute(k,a[k]);(p||G).appendChild(e);return e}
+function txt(p,x,y,s,size,fill,weight){const t=el("text",{x,y,"text-anchor":"middle","dominant-baseline":"central","font-size":size,fill,"font-weight":weight||400},p);t.textContent=s;return t}
+D.forEach(([cat,items])=>{let x=336,row=0,rows=1;items.forEach(it=>{const w=Math.round(it[0].length*6.7+22);if(x+w>664){row++;rows++;x=336}it.px=x;it.py=y+row*32;it.pw=w;x+=w+8});const h=rows*32-8;bands.push({cat,items,y0:y,h,n:items.length});y+=Math.max(h,44)+22});
+const H=y,cy=H/2;svg.setAttribute("viewBox","0 0 680 "+(H+4));
+const cg=el("g",{});el("rect",{x:8,y:cy-30,width:112,height:60,rx:8,fill:"#2a2650",stroke:"#7F77DD","stroke-width":1},cg);
+txt(cg,64,cy-8,"Your router",14,"#e4e1ff",500);txt(cg,64,cy+11,"WNR1000v2",12,"#afa9ec");
+bands.forEach(b=>{const mid=b.y0+b.h/2,ln={fill:"none",stroke:"#3a3a46","stroke-width":1};
+el("path",{d:`M120 ${cy}C140 ${cy},136 ${mid},156 ${mid}`,...ln});
+const g=el("g",{});el("rect",{x:156,y:mid-20,width:156,height:40,rx:8,fill:"#2a2650",stroke:"#7F77DD","stroke-width":.8},g);
+txt(g,234,mid-6,b.cat,14,"#e4e1ff",500);
+const nb=b.items.filter(i=>i[1]=="built").length;
+txt(g,234,mid+10,nb?`${nb} of ${b.n} built`:`${b.n} ideas`,11,"#afa9ec");
+const ys=[...new Set(b.items.map(i=>i.py+12))];
+el("path",{d:`M312 ${mid}H324`,...ln});
+if(ys.length>1)el("path",{d:`M324 ${ys[0]}V${ys[ys.length-1]}`,...ln});
+ys.forEach(yy=>el("path",{d:`M324 ${yy}H334`,...ln}));
+b.items.forEach(it=>{const c=ST[it[1]],g=el("g",{class:"pill",tabindex:0});el("rect",{x:it.px,y:it.py,width:it.pw,height:24,rx:6,fill:c[0],stroke:c[1],"stroke-width":.8},g);
+txt(g,it.px+it.pw/2,it.py+12,it[0],12,c[2]);
+it.g=g;it.cat=b.cat;P[it[0]]=it;g.addEventListener("click",()=>pick(it[0]));g.addEventListener("keydown",e=>{if(e.key=="Enter")pick(it[0])})})});
+function rel(n){const s=new Set(P[n][3]);Object.values(P).forEach(o=>{if(o[3].includes(n))s.add(o[0])});s.delete(n);return[...s].filter(k=>P[k])}
+function pick(n){const it=P[n],r=rel(n);
+Object.values(P).forEach(o=>{o.g.classList.toggle("sel",o[0]==n);o.g.classList.toggle("dim",o[0]!=n&&!r.includes(o[0]))});
+LK.innerHTML="";const a=[it.px+it.pw/2,it.py+12];
+r.forEach(k=>{const o=P[k],b=[o.px+o.pw/2,o.py+12],bend=Math.max(30,Math.abs(b[1]-a[1])*.35);
+el("path",{d:`M${a[0]} ${a[1]}C${a[0]+bend} ${a[1]},${b[0]+bend} ${b[1]},${b[0]} ${b[1]}`,fill:"none",stroke:"#EF9F27","stroke-width":1.4,"stroke-dasharray":"4 3",opacity:.9},LK)});
+document.getElementById("pt").textContent=n;const s=SL[it[1]],ps=document.getElementById("ps");ps.textContent=s[0]+" · "+it.cat;ps.style.background=s[1];ps.style.color=s[2];
+document.getElementById("pd").textContent=it[2];
+const pl=document.getElementById("pl");pl.innerHTML="";
+if(r.length){const l=document.createElement("div");l.style.cssText="font-size:12px;color:var(--muted);margin-bottom:6px";l.textContent="Connects to";pl.appendChild(l);
+r.forEach(k=>{const c=document.createElement("span");c.className="chip";c.textContent=k;c.onclick=()=>pick(k);pl.appendChild(c)})}}
+document.querySelectorAll(".fb").forEach(b=>b.onclick=()=>{document.querySelectorAll(".fb").forEach(x=>x.classList.toggle("on",x==b));const f=b.dataset.f;LK.innerHTML="";
+Object.values(P).forEach(o=>{o.g.classList.remove("sel");o.g.classList.toggle("dim",f=="built"?o[1]=="idea":f=="idea"?o[1]!="idea":false)})});
+pick("Ad blocker");
+</script>
+</body>
+</html>

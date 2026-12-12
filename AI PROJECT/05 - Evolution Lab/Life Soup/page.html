@@ -1,0 +1,119 @@
+<!DOCTYPE html>
+<!-- LIFE SOUP: the live map. The router runs the world. This page only draws what it reports (live/soup.json). -->
+<html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Life Soup</title>
+<style>
+body{margin:0;font:16px/1.45 system-ui,sans-serif;background:#0b0e14;color:#e8ecf3}
+main{max-width:560px;margin:0 auto;padding:14px 16px 40px}
+h1{font-size:24px;margin:4px 0 0}h2{font-size:16px;margin:26px 0 6px}
+p{margin:6px 0;color:#a9b2c5;font-size:14px}p b{color:#e8ecf3}
+canvas{display:block;width:100%}#map{aspect-ratio:1;border-radius:12px;background:#05070b;margin-top:10px;cursor:pointer;image-rendering:pixelated}
+#graph{height:110px;border-radius:10px;background:#131824}
+.stats{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin-top:10px}.stats div{background:#131824;border-radius:10px;padding:8px 4px;text-align:center;font-size:12px;color:#8a93a6}.stats b{display:block;font-size:19px;color:#e8ecf3}
+#card{background:#131824;border-radius:12px;padding:12px 14px;margin-top:10px;font-size:14px}
+#code{font:12px/1.7 ui-monospace,Consolas,monospace;color:#a9b2c5;margin-top:8px;max-height:190px;overflow:auto}#code i{font-style:normal;background:#1f2637;border-radius:4px;padding:1px 5px;margin:0 3px 3px 0;display:inline-block}#code i.l{background:none;color:#5f6a80;padding:0 1px}#code i.c{background:#2f6f4f;color:#fff}
+.row{display:flex;align-items:center;gap:10px;padding:7px 2px;border-bottom:1px solid #1b2130;font-size:14px;cursor:pointer}.row span:last-child{margin-left:auto;color:#8a93a6}
+.dot{width:14px;height:14px;border-radius:4px;flex:none}
+.day{font-size:14px;padding:7px 2px;border-bottom:1px solid #1b2130;color:#cfd6e4}.day small{display:block;color:#8a93a6}
+.key{display:flex;gap:14px;font-size:12px;color:#8a93a6;margin-top:6px}.key i{display:inline-block;width:10px;height:3px;vertical-align:middle;margin-right:5px}
+button{font:inherit;font-size:14px;background:#1c2130;color:inherit;border:0;border-radius:10px;padding:8px 14px;margin-top:8px;cursor:pointer}a{color:#8ab4ff;font-size:14px}
+</style></head><body><main>
+<h1>Life Soup</h1>
+<p id="now">Looking into the soup...</p>
+<canvas id="map" width="512" height="512"></canvas>
+<div class="stats"><div><b id="alive">-</b>alive</div><div><b id="kinds">-</b>species</div><div><b id="size">-</b>average size</div><div><b id="par">-</b>parasites</div></div>
+<div id="card">Every blob is a living program in your router's memory. Tap one to meet it.</div>
+<h2>Biggest families right now</h2><div id="top"></div>
+<h2>History</h2><canvas id="graph" width="1056" height="220"></canvas>
+<div class="key"><span><i style="background:#6cf"></i>alive</span><span><i style="background:#fc6"></i>size</span><span><i style="background:#ff4f7b"></i>parasites</span><span><i style="background:#2a3a5c;height:10px"></i>winter</span></div>
+<h2>Diary</h2><div id="story"></div>
+<h2>What is this?</h2>
+<p>A block of your router's memory is a tiny world. Programs live in it, and all they do is <b>copy themselves</b>. The first one, 80 instructions long, was written by hand. Everything since then evolved.</p>
+<p><b>Mistakes make new species.</b> About 1 in 1,500 copied instructions comes out wrong. Most mistakes are useless or deadly, but now and then one makes a program that copies itself better.</p>
+<p><b>Parasites</b> (pink and red) threw away their own copying code to be smaller. They survive by running the copying code of a bigger neighbour.</p>
+<p><b>Seasons</b> stop anyone being perfect. In summer small, quick programs win. In winter bigger ones get longer turns. A year takes about 8 hours.</p>
+<p><b>Nobody chooses who wins.</b> When memory fills up the oldest programs are deleted, so whoever leaves the most children takes over. Based on Tom Ray's Tierra experiment from 1990.</p>
+<p style="margin-top:20px"><a href="/apps.html">&larr; App Store</a></p>
+</main><script>
+var $=function(id){return document.getElementById(id)},soup=null,picked=0;
+// The 32 instructions, in the same order as in soup.c
+var WORD='0,1,flip,double,zero c,if c is 0,c = a - b,a = a - c,a + 1,b + 1,c - 1,c + 1,save a,save b,save c,save d,load a,load b,load c,load d,jump to,jump back to,run,return,d = c,b = a,COPY b to a,find,find behind,find ahead,get memory,GIVE BIRTH'.split(',');
+
+// ---------- names and colours ----------
+// Every species has a number made from its code. The same number always makes the same name.
+function name(id){var A='Bo,Ka,Mi,Tu,Re,Zo,Fi,Lu,Da,No,Pe,Vi,Ga,So,Wi,Ju'.split(','),B='ba,lo,ri,mu,ne,ko,ta,shi,do,ve,la,pi,zu,fe,go,na'.split(','),C='k,n,x,m,r,lo,ta,s,do,bi,l,mo,ra,th,zi,p'.split(',');
+  return A[id&15]+B[id>>>4&15]+C[id>>>8&15]}
+// Families have similar colours, and each species gets its own shade. Parasites are always pink or red.
+function colour(k,light){var own=k[0]%61-30,h=k[5]?315+k[0]%55:Math.max(65,Math.min(290,70+k[4]*.82+own));return 'hsl('+h%360+','+(k[5]?85:62)+'%,'+(light+k[0]%7*2-6)+'%)'}
+
+// ---------- the map ----------
+// Memory is one long line of 65,536 cells. This folds the line into a 256 x 256 square so that cells close together
+// on the line stay close together in the square (it's called a Hilbert curve). That's why programs look like blobs.
+var N=256,X=new Uint8Array(65536),Y=new Uint8Array(65536),cellOwner=new Int16Array(65536),at=new Int32Array(65536);
+for(var i=0;i<65536;i++){var t=i,x=0,y=0;for(var s=1;s<N;s*=2){var a=1&t>>1,b=1&(t^a);if(!b){if(a){x=s-1-x;y=s-1-y}var q=x;x=y;y=q}x+=s*a;y+=s*b;t>>=2}X[i]=x;Y[i]=y;at[y*N+x]=i}
+var cx=$('map').getContext('2d'),small=document.createElement('canvas');small.width=small.height=N;var sx=small.getContext('2d'),img=sx.createImageData(N,N),px=new Uint32Array(img.data.buffer);
+var dye={};
+function rgb(s,light){var c=colour(s,light);if(dye[c])return dye[c];
+  sx.fillStyle=c;sx.fillRect(0,0,1,1);var d=sx.getImageData(0,0,1,1).data;return dye[c]=(0xff000000|d[2]<<16|d[1]<<8|d[0])>>>0}
+function drawMap(){
+  px.fill(0xff0b0705);cellOwner.fill(-1);
+  for(var i=0;i<soup.map.length;i+=2){
+    var start=soup.map[i],row=soup.map[i+1],k=soup.species[row],mine=picked&&k[0]==picked,dim=picked&&!mine;
+    var body=rgb(k,dim?18:mine?75:52),edge=rgb(k,dim?12:mine?45:27);
+    for(var c=start;c<start+k[1];c++)cellOwner[c]=row;
+    for(c=start;c<start+k[1];c++){px[Y[c]*N+X[c]]=body}
+    // darken each program's first and last cells, so you can see where one stops and the next begins
+    for(c=start;c<start+k[1];c++)if(c<start+2||c>=start+k[1]-2)px[Y[c]*N+X[c]]=edge}
+  sx.putImageData(img,0,0);cx.imageSmoothingEnabled=false;cx.drawImage(small,0,0,512,512)}
+$('map').onclick=function(e){if(!soup)return;var r=this.getBoundingClientRect(),x=Math.floor((e.clientX-r.left)/r.width*N),y=Math.floor((e.clientY-r.top)/r.height*N),o=cellOwner[at[y*N+x]];
+  pick(o<0?0:soup.species[o][0])};
+
+// ---------- one species up close ----------
+function plural(n,w){return n.toLocaleString()+' '+w+(n==1?'':w=='child'?'ren':'s')}
+function time(s){var d=Math.floor(s/86400),h=Math.floor(s%86400/3600),m=Math.floor(s%3600/60);return (d?'day '+(d+1)+', ':'')+(d||h?h+'h ':'')+m+'m'}
+function pick(id){picked=id;drawMap();card()}
+function card(){
+  var el=$('card'),k=picked&&soup.species.find(function(k){return k[0]==picked});
+  if(!picked){el.textContent='Every blob is a living program in your router\'s memory. Tap one to meet it.';return}
+  el.textContent='';
+  var add=function(tag,text,id){var e=document.createElement(tag);e.textContent=text;if(id)e.id=id;el.append(e);return e};
+  if(!k){add('b',name(picked));add('div','This species has died out.')}
+  else{
+    add('b',name(k[0])+' '+k[1]);
+    add('div',(k[5]?'A parasite. ':'')+k[1]+' instructions long. '+k[2]+' alive, '+plural(k[3],'child')+' so far. First seen at '+time(k[6])+'.');
+    if(k[7]){var c=add('div','','code');k[7].split('').forEach(function(ch){var n=parseInt(ch,32),i=document.createElement('i');i.textContent=WORD[n];if(n<2)i.className='l';if(n==26||n==31)i.className='c';c.append(i)})}
+    else add('div',k[1]>120?'Its code is too long to show here.':'Its code shows up once 3 or more are alive.')}
+  var b=add('button','Show everyone');b.onclick=function(){pick(0)}}
+
+// ---------- everything else ----------
+function dot(k){var d=document.createElement('span');d.className='dot';d.style.background=colour(k,52);return d}
+var SAY=[function(n,l){return 'The first program, '+n+', was put in the soup. It is '+l+' instructions long.'},
+  function(n){return 'Parasites are spreading! '+n+' is leading them.'},
+  function(n){return 'The parasites are gone. '+n+' can\'t be used by them.'},
+  function(n,l){return n+' is the smallest yet that really works: only '+l+' instructions.'},
+  function(n,l){return n+' is a new giant, '+l+' instructions long.'},
+  function(n){return n+' has taken over more than half the world.'},
+  function(n){return 'Everything died. Life started again from '+n+'.'}];
+function draw(){
+  var s=soup,season=s.winter<25?'Summer':s.winter>75?'Winter':s.growing?'Autumn':'Spring';
+  $('now').textContent=season+'. '+(s.winter<50?'Small, quick programs do best.':'Big programs do best.')+' This world is '+time(s.lived)+' old.';
+  $('alive').textContent=s.alive.toLocaleString();$('kinds').textContent=s.kinds;$('size').textContent=s.size;$('par').textContent=s.parasites+'%';
+  drawMap();if(!$('card').matches(':hover')||!picked)card();
+  var top=$('top');top.textContent='';
+  s.species.slice().sort(function(a,b){return b[2]-a[2]}).slice(0,6).forEach(function(k){var r=document.createElement('div');r.className='row';r.append(dot(k),name(k[0])+' '+k[1]+(k[5]?' (parasite)':''));
+    var n=document.createElement('span');n.textContent=k[2]+' alive';r.append(n);r.onclick=function(){pick(k[0]);scrollTo({top:0,behavior:'smooth'})};top.append(r)});
+  var st=$('story');st.textContent='';
+  s.story.slice().reverse().forEach(function(e){var d=document.createElement('div');d.className='day';d.textContent=SAY[e[1]](name(e[2])+' '+e[3],e[3]);var t=document.createElement('small');t.textContent=time(e[0]);d.prepend(t);st.append(d)});
+  graph()}
+function graph(){
+  var g=$('graph').getContext('2d'),W=1056,H=220,p=soup.past,n=Math.max(1,p.length-1);g.clearRect(0,0,W,H);
+  p.forEach(function(v,i){g.fillStyle='rgba(60,95,170,'+v[3]/100*.45+')';g.fillRect(i/n*W-W/n/2,0,W/n+1,H)});
+  [[0,'#6cf'],[1,'#fc6'],[2,'#ff4f7b']].forEach(function(l){
+    var most=l[0]==2?100:Math.max.apply(0,p.map(function(v){return v[l[0]]}))||1;
+    g.strokeStyle=l[1];g.lineWidth=4;g.beginPath();p.forEach(function(v,i){g.lineTo(i/n*W,H-8-v[l[0]]/most*(H-20))});g.stroke()})}
+var fails=0;
+function load(){if(document.hidden)return;
+  fetch('live/soup.json',{cache:'no-store'}).then(function(r){if(!r.ok)throw 0;return r.json()}).then(function(s){fails=0;soup=s;draw()})
+  .catch(function(){if(++fails>1)$('now').textContent='The soup isn\'t running right now. (It waits while Doom is on.)'})}
+load();setInterval(load,4000);document.addEventListener('visibilitychange',load);
+</script></body></html>
